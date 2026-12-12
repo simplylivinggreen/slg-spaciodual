@@ -472,3 +472,9 @@ section { padding: 100px 0; }
 
 /* Cal.com inline booking (book.html) */
 .cal-inline { width: 100%; max-width: 1000px; margin: 0 auto; min-height: 600px; overflow: auto; }
+
+/* Contact email */
+.footer-email { text-align: center; margin: 0 0 20px; font-size: 0.95rem; letter-spacing: 1px; }
+.footer-email a { color: rgba(255,255,255,0.85); }
+.footer-email a:hover { color: var(--color-white); }
+.contact-email { color: var(--color-accent); text-decoration: underline; }
