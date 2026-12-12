@@ -4,7 +4,7 @@
 
 Spaciodual.us is a static site hosted on GitHub Pages (no server-side code —
 `serve.py` is a local dev file server only). The 5 service pages (all under
-`secciones/`: Coaching de Vida, Consejería Espiritual, Reiki y Energía,
+`secciones/`: Coaching de Vida, Consejería Espiritual, (Reiki removed 2026-12-12),
 Meditación, Hábitos) each end with a "Reserva tu Sesión" button. Today that
 button links to `book.html`, a fully static mock: a 2-step form that
 collects fake payment details (name, card number, expiry, CVV) and then a
