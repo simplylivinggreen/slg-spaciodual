@@ -469,3 +469,6 @@ section { padding: 100px 0; }
   .grid { grid-template-columns: 1fr; }
   h1 { letter-spacing: 3px; }
 }
+
+/* Cal.com inline booking (book.html) */
+.cal-inline { width: 100%; max-width: 1000px; margin: 0 auto; min-height: 600px; overflow: auto; }
