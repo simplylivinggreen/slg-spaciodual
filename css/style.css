@@ -478,3 +478,6 @@ section { padding: 100px 0; }
 .footer-email a { color: rgba(255,255,255,0.85); }
 .footer-email a:hover { color: var(--color-white); }
 .contact-email { color: var(--color-accent); text-decoration: underline; }
+.privacy { max-width: 720px; text-align: left; }
+.privacy h2 { font-size: 1.6rem; margin: 2rem 0 .6rem; }
+.privacy p { margin: 0 0 1rem; }
