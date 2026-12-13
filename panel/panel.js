@@ -104,12 +104,12 @@ function renderAgenda() {
   if (!bookings.length) { ul.append(el("li", { class: "muted small" }, "Sin citas este día.")); return; }
   for (const bk of bookings) {
     const c = bk.caller || {};
-    const who = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email || "Sin nombre";
+    const who = [c.first_name, c.last_name].filter(Boolean).join(" ") || bk.title || c.email || "Sin nombre";
     const li = el("li", { class: (selected && selected.id === bk.id ? "now " : "") + (bk.status === "cancelled" ? "cancelled" : "") });
     li.append(el("button", { type: "button", onclick: () => { selected = bk; renderAgenda(); renderCaller(); } },
       el("span", { class: "t" }, fmtTime(new Date(bk.start_at))),
       el("span", { class: "stack" },
-        el("span", {}, `${who} · ${bk.service || "Llamada"}`),
+        el("span", {}, bk.service ? `${who} · ${bk.service}` : who),
         el("span", { class: "muted small" }, (bk.mode === "presencial" ? "Presencial" : "En línea") + (bk.status === "cancelled" ? " · Cancelada" : "")))));
     ul.append(li);
   }
@@ -119,11 +119,20 @@ async function renderCaller() {
   show("caller-empty", !selected); show("caller", !!selected);
   if (!selected) return;
   const c = selected.caller || {};
-  const full = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email;
+  const full = [c.first_name, c.last_name].filter(Boolean).join(" ") || selected.title || c.email || "Sin nombre";
   $("caller-name").textContent = full;
   const s = new Date(selected.start_at), e = new Date(selected.end_at);
   $("caller-when").textContent = `${cap(s.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }))} · ${fmtTime(s)} – ${fmtTime(e)}`;
-  $("caller-service").textContent = selected.service ? "Le interesa: " + selected.service : (selected.title || "Llamada");
+  $("caller-service").textContent = (selected.mode === "presencial" ? "Presencial" : "En línea") + " · " + (selected.service ? "Le interesa: " + selected.service : (selected.reason || "Sin detalle"));
+  const cx = $("ip-cancel-booking");
+  if (cx) cx.remove();
+  if (String(selected.cal_uid || "").startsWith("manual-") && selected.status !== "cancelled") {
+    const bk = selected;
+    $("caller-service").after(el("button", { type: "button", id: "ip-cancel-booking", class: "cancel-link", onclick: async () => {
+      const { error } = await sb.from("bookings").update({ status: "cancelled" }).eq("id", bk.id);
+      if (!error) loadAll();
+    } }, "Cancelar esta cita presencial"));
+  }
   const ph = $("photo");
   if (c.photo_url) { ph.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`; ph.textContent = ""; }
   else { ph.style.backgroundImage = ""; ph.textContent = (c.first_name || "?").charAt(0).toUpperCase(); }
@@ -142,7 +151,9 @@ async function renderCaller() {
   if (c.instagram && !ig) soc.append(el("span", { class: "small" }, "Instagram: " + c.instagram));
   if (c.facebook && !fb) soc.append(el("span", { class: "small" }, "Facebook: " + c.facebook));
   if (!c.instagram && !c.facebook) soc.append(el("span", { class: "muted small" }, "No compartió redes."));
-  $("f-consent").textContent = `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`;
+  $("f-consent").textContent = selected.caller
+    ? `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`
+    : "Cita añadida a mano en el panel (sin formulario).";
   await loadNotes();
 }
 
@@ -165,22 +176,57 @@ $("note-form").addEventListener("submit", async (e) => {
   if (!error) { $("note").value = ""; loadNotes(); }
 });
 
+const spent = (t) => (t.spent_seconds || 0) + (t.started_at ? Math.max(0, Math.floor((Date.now() - new Date(t.started_at)) / 1000)) : 0);
+const mm = (sec) => Math.round(sec / 60);
+
+async function stopTimer(t) {
+  if (!t.started_at) return;
+  t.spent_seconds = spent(t); t.started_at = null;
+  await sb.from("day_tasks").update({ spent_seconds: t.spent_seconds, started_at: null }).eq("id", t.id);
+}
+async function startTimer(t) {
+  for (const o of tasks) if (o !== t && o.started_at) await stopTimer(o); // one timer at a time
+  t.started_at = new Date().toISOString();
+  await sb.from("day_tasks").update({ started_at: t.started_at }).eq("id", t.id);
+}
+
 function renderTasks() {
   const ul = $("tasks"); ul.replaceChildren();
-  let done = 0, left = 0;
+  let done = 0;
   for (const t of tasks) {
-    if (t.done) done++; else left += t.minutes;
+    if (t.done) done++;
     const cb = el("input", { type: "checkbox" });
     cb.checked = t.done;
     cb.addEventListener("change", async () => {
-      t.done = cb.checked; renderTasks();
+      t.done = cb.checked;
+      if (t.done) await stopTimer(t);
+      renderTasks();
       await sb.from("day_tasks").update({ done: t.done }).eq("id", t.id);
     });
-    ul.append(el("li", { class: t.done ? "done" : "" }, el("label", {}, cb, el("span", {}, t.label), el("span", { class: "m" }, `${t.minutes} min`))));
+    const btn = el("button", { type: "button", class: "timer-btn" + (t.started_at ? " on" : ""), "aria-label": t.started_at ? "Pausar tiempo" : "Empezar tiempo" }, t.started_at ? "❚❚" : "▶");
+    btn.addEventListener("click", async () => { if (t.started_at) await stopTimer(t); else await startTimer(t); renderTasks(); });
+    if (t.done) btn.disabled = true;
+    ul.append(el("li", { class: t.done ? "done" : "" },
+      el("label", {}, cb, el("span", {}, t.label), el("span", { class: "m", "data-task": t.id }, `${mm(spent(t))} / ${t.minutes} min`)),
+      btn));
   }
   $("tasks-count").textContent = `${done} de ${tasks.length}`;
   $("tasks-bar").style.width = tasks.length ? Math.round(done / tasks.length * 100) + "%" : "0";
-  $("tasks-left").textContent = tasks.length ? `Tiempo de trabajo pendiente: ${left} min` : "Añade lo que tienes que completar hoy.";
+  renderTaskTotals();
+}
+function renderTaskTotals() {
+  if (!tasks.length) { $("tasks-left").textContent = "Añade lo que tienes que completar hoy."; return; }
+  const worked = tasks.reduce((a, t) => a + spent(t), 0);
+  const left = tasks.filter((t) => !t.done).reduce((a, t) => a + t.minutes, 0);
+  $("tasks-left").textContent = `Trabajado hoy: ${mm(worked)} min · Planeado pendiente: ${left} min`;
+}
+function tickTasks() {
+  if (!tasks.some((t) => t.started_at)) return;
+  for (const t of tasks) if (t.started_at) {
+    const s = document.querySelector(`[data-task="${t.id}"]`);
+    if (s) s.textContent = `${mm(spent(t))} / ${t.minutes} min`;
+  }
+  renderTaskTotals();
 }
 
 $("task-form").addEventListener("submit", async (e) => {
@@ -190,6 +236,31 @@ $("task-form").addEventListener("submit", async (e) => {
   if (!label) return;
   const { data, error } = await sb.from("day_tasks").insert({ day: ymd(day), label, minutes }).select().single();
   if (!error) { tasks.push(data); $("task-label").value = ""; renderTasks(); }
+});
+
+// ---------- in-person appointments (added by hand; Cal.com bookings come in on their own) ----------
+function toggleInperson(on) {
+  show("inperson-form", on); show("inperson-toggle", !on);
+  if (on) { $("ip-msg").textContent = ""; $("ip-name").focus(); }
+}
+$("inperson-toggle").addEventListener("click", () => toggleInperson(true));
+$("ip-cancel").addEventListener("click", () => toggleInperson(false));
+$("inperson-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("ip-name").value.trim(), time = $("ip-time").value;
+  const mins = Math.max(15, Math.min(480, parseInt($("ip-min").value, 10) || 60));
+  if (!name || !time) return;
+  const [h, m] = time.split(":").map(Number);
+  const start = new Date(day); start.setHours(h, m, 0, 0);
+  const end = new Date(start.getTime() + mins * 60000);
+  $("ip-msg").textContent = "Guardando…";
+  const { data, error } = await sb.from("bookings").insert({
+    title: name, reason: $("ip-note").value.trim() || null, start_at: start.toISOString(), end_at: end.toISOString(),
+    status: "accepted", mode: "presencial",
+  }).select("*, caller:callers(*)").single();
+  if (error) { $("ip-msg").textContent = "No se guardó. Intenta de nuevo."; return; }
+  $("ip-name").value = ""; $("ip-time").value = ""; $("ip-note").value = "";
+  toggleInperson(false); selected = data; loadAll();
 });
 
 $("prev-day").addEventListener("click", () => { day = addDays(day, -1); selected = null; loadAll(); });
@@ -211,7 +282,7 @@ function tick() {
   $("countdown").textContent = (d ? `${d}d ` : "") + `${p(Math.floor(left / 3600))}:${p(Math.floor(left / 60) % 60)}:${p(left % 60)}`;
   if (nextBooking.meeting_url) { join.href = nextBooking.meeting_url; join.hidden = false; } else join.hidden = true;
 }
-setInterval(tick, 1000);
+setInterval(() => { tick(); tickTasks(); }, 1000);
 setInterval(() => { if (!$("app").hidden) loadAll(); }, 60000);
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") boot(); });
 boot();

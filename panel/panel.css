@@ -66,3 +66,15 @@ textarea{resize:vertical}
 .login-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px}
 .login-card form{display:flex;flex-direction:column;gap:10px}
 .login-card label{font-size:13px;color:var(--soft)}
+
+/* v2: in-person appointments + task timers */
+.small-btn{min-height:40px;margin-top:12px;font-size:14px}
+.stack-form{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:12px;border-radius:10px;background:var(--cream)}
+.stack-form label{font-size:13px;color:var(--muted)}
+.stack-form .grow{flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px}
+.agenda .tag{font-size:12px}
+.tasks li{display:flex;align-items:flex-start;gap:8px}
+.tasks li label{flex:1}
+.timer-btn{flex:none;min-width:36px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
+.timer-btn.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.cancel-link{all:unset;cursor:pointer;color:var(--teal-d);text-decoration:underline;font-size:13px;margin-top:8px}

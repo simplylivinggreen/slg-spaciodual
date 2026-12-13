@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=1">
+<link rel="stylesheet" href="panel.css?v=2">
 </head>
 <body>
 
@@ -116,6 +116,19 @@
         <div class="row space"><h2 id="agenda-title" class="h2">Agenda de hoy</h2>
           <div class="row"><button class="icon-btn" type="button" id="prev-day" aria-label="Día anterior">‹</button><button class="icon-btn" type="button" id="next-day" aria-label="Día siguiente">›</button></div></div>
         <ul id="agenda" class="agenda"></ul>
+        <button class="btn ghost small-btn" type="button" id="inperson-toggle">+ Cita presencial</button>
+        <form id="inperson-form" class="stack-form" hidden>
+          <label for="ip-name">Nombre</label>
+          <input id="ip-name" required maxlength="80" placeholder="Nombre de la persona">
+          <div class="row">
+            <span class="grow"><label for="ip-time">Hora</label><input id="ip-time" type="time" required></span>
+            <span class="grow"><label for="ip-min">Duración (min)</label><input id="ip-min" type="number" min="15" max="480" step="15" value="60"></span>
+          </div>
+          <label for="ip-note">Nota (opcional)</label>
+          <input id="ip-note" maxlength="200" placeholder="Servicio o motivo">
+          <div class="row"><button class="btn" type="submit">Guardar cita</button><button class="btn ghost" type="button" id="ip-cancel">Cerrar</button></div>
+          <p class="muted small" id="ip-msg" aria-live="polite"></p>
+        </form>
       </section>
       <section class="card" aria-labelledby="tasks-title">
         <div class="row space"><h2 id="tasks-title" class="h2">Tareas del día</h2><span class="muted small" id="tasks-count"></span></div>
@@ -134,6 +147,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=1"></script>
+<script type="module" src="panel.js?v=2"></script>
 </body>
 </html>
