@@ -42,7 +42,8 @@ function sign(dob) {
 function socialHref(v, base) {
   if (!v) return null;
   if (/^https?:\/\//i.test(v)) return v;
-  return base + v.replace(/^@/, "");
+  if (/\s/.test(v)) return null; // a name, not a handle: shown as text instead
+  return base + encodeURIComponent(v.replace(/^@/, ""));
 }
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -138,7 +139,9 @@ async function renderCaller() {
   const ig = socialHref(c.instagram, "https://instagram.com/"), fb = socialHref(c.facebook, "https://facebook.com/");
   if (ig) soc.append(el("a", { class: "btn ghost", href: ig, target: "_blank", rel: "noopener noreferrer" }, "Instagram"));
   if (fb) soc.append(el("a", { class: "btn ghost", href: fb, target: "_blank", rel: "noopener noreferrer" }, "Facebook"));
-  if (!ig && !fb) soc.append(el("span", { class: "muted small" }, "No compartió redes."));
+  if (c.instagram && !ig) soc.append(el("span", { class: "small" }, "Instagram: " + c.instagram));
+  if (c.facebook && !fb) soc.append(el("span", { class: "small" }, "Facebook: " + c.facebook));
+  if (!c.instagram && !c.facebook) soc.append(el("span", { class: "muted small" }, "No compartió redes."));
   $("f-consent").textContent = `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`;
   await loadNotes();
 }
