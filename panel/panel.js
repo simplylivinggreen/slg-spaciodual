@@ -1,6 +1,6 @@
 // SpacioDual — Patria's panel. Data lives in Supabase; row-level security only lets staff read it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { chart } from "./astro.js?v=3";
+import { chart } from "./astro.js?v=4";
 
 const SUPABASE_URL = "https://umjfqwvbcbixkhiyfdhi.supabase.co";
 const SUPABASE_KEY = "sb_publishable_g277_rVVhKEj0mEt-CL3Xg__-qML9Wa"; // public by design; RLS protects the data
@@ -14,6 +14,7 @@ let bookings = [];        // today's bookings (with caller)
 let nextBooking = null;   // next upcoming call (any day, 14 days ahead)
 let selected = null;      // booking shown in the caller card
 let tasks = [];
+let pinned = false;       // caller opened from search: keep it on screen across refreshes
 
 // ---------- helpers ----------
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
@@ -84,7 +85,7 @@ async function loadAll() {
   bookings = b.data || [];
   nextBooking = (n.data || [])[0] || null;
   tasks = t.data || [];
-  if (!selected || !bookings.find((x) => x.id === selected.id)) {
+  if (!pinned && (!selected || !bookings.find((x) => x.id === selected.id))) {
     selected = bookings.find((x) => nextBooking && x.id === nextBooking.id) || bookings.find((x) => x.status === "accepted") || nextBooking;
   }
   renderAgenda(); renderCaller(); renderTasks(); renderDayScore(); tick();
@@ -98,7 +99,7 @@ function renderAgenda() {
     const c = bk.caller || {};
     const who = [c.first_name, c.last_name].filter(Boolean).join(" ") || bk.title || c.email || "Sin nombre";
     const li = el("li", { class: (selected && selected.id === bk.id ? "now " : "") + (bk.status === "cancelled" ? "cancelled" : "") });
-    li.append(el("button", { type: "button", onclick: () => { selected = bk; openQuest = null; renderAgenda(); renderCaller(); } },
+    li.append(el("button", { type: "button", onclick: () => { selected = bk; pinned = false; openQuest = null; renderAgenda(); renderCaller(); } },
       el("span", { class: "t" }, fmtTime(new Date(bk.start_at))),
       dot(bk.caller),
       el("span", { class: "stack" },
@@ -139,6 +140,7 @@ async function renderCaller() {
   $("f-bplace").textContent = c.birth_place ? c.birth_place + (c.birth_lat == null ? " (sin confirmar)" : "") : "—";
   renderAstro(c);
   renderQuests();
+  loadBriefs();
   $("f-reason").textContent = selected.reason ? `"${selected.reason}"` : "No escribió nada.";
   const soc = $("f-social"); soc.replaceChildren();
   const ig = socialHref(c.instagram, "https://instagram.com/"), fb = socialHref(c.facebook, "https://facebook.com/");
@@ -362,7 +364,7 @@ async function saveCaller(patch, questKey) {
   await renderCaller(); renderAgenda(); renderDayScore();
   const li = document.querySelector(`[data-quest="${questKey}"]`);
   if (li) { li.classList.remove("won"); void li.offsetWidth; li.classList.add("won"); }
-  if (before < 100 && profile(c).pct >= 100) burst();
+  if (before < 100 && profile(c).pct >= 100) { burst(); if (!briefs.length) makeBrief(true); }
   return true;
 }
 
@@ -491,6 +493,124 @@ $("make-profile-btn").addEventListener("click", async () => {
   bk.caller_id = c.id; bk.caller = c;
   renderCaller(); renderAgenda(); renderDayScore();
 });
+
+// ---------- preparation brief (Claude, only what the person shared) ----------
+let briefs = [];
+// Tiny, safe markdown: builds DOM nodes with textContent only (no innerHTML).
+function mdNodes(md) {
+  const out = []; let ul = null;
+  const inline = (line) => {
+    const span = document.createDocumentFragment();
+    line.split(/(\*\*[^*]+\*\*)/g).forEach((part) => {
+      if (/^\*\*[^*]+\*\*$/.test(part)) span.append(el("strong", {}, part.slice(2, -2)));
+      else if (part) span.append(part.replace(/\*/g, ""));
+    });
+    return span;
+  };
+  for (const raw of String(md).split("\n")) {
+    const line = raw.trim();
+    if (!line) { ul = null; continue; }
+    const head = line.match(/^(?:#{1,4}\s*)?\*\*([^*]+)\*\*\s*[—:-]?\s*(.*)$/) || line.match(/^#{1,4}\s+(.*)$/);
+    const item = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (item) { if (!ul) { ul = el("ul"); out.push(ul); } ul.append(el("li", {}, inline(item[1]))); continue; }
+    ul = null;
+    if (head) { out.push(el("h4", {}, head[1].trim())); if (head[2]) out.push(el("p", {}, inline(head[2]))); continue; }
+    out.push(el("p", {}, inline(line)));
+  }
+  return out;
+}
+const fmtWhen = (t) => new Date(t).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
+async function loadBriefs() {
+  const c = selected?.caller;
+  $("prep-btn").disabled = !c;
+  $("prep-msg").textContent = c ? "" : "Crea la ficha primero.";
+  briefs = [];
+  if (!c) { renderBriefs(); return; }
+  const id = c.id;
+  const { data } = await sb.from("caller_briefs").select("id, content, created_at, model").eq("caller_id", id).is("archived_at", null).order("created_at", { ascending: false }).limit(10);
+  if (selected?.caller?.id !== id) return; // switched caller while loading
+  briefs = data || [];
+  renderBriefs();
+}
+function renderBriefs() {
+  const body = $("prep-body"); body.replaceChildren();
+  const [cur, ...old] = briefs;
+  $("prep-btn").textContent = cur ? "Actualizar resumen" : "Preparar resumen";
+  if (cur) {
+    body.append(...mdNodes(cur.content), el("div", { class: "prep-meta" }, `Hecho ${fmtWhen(cur.created_at)}`,
+      el("button", { type: "button", onclick: () => archiveBrief(cur.id) }, "Archivar")));
+  } else if (selected?.caller) {
+    const p = profile(selected.caller);
+    $("prep-msg").textContent = p.pct >= 100 ? "Perfil completo: ya puedes preparar el resumen." : `Se prepara solo cuando el perfil llegue al 100% (va en ${p.pct}%). También puedes pedirlo ahora.`;
+  }
+  const list = $("prep-list"); list.replaceChildren();
+  show("prep-old", old.length > 0);
+  for (const b of old) list.append(el("li", {}, el("time", {}, fmtWhen(b.created_at)), ...mdNodes(b.content)));
+}
+async function archiveBrief(id) {
+  const { error } = await sb.from("caller_briefs").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (!error) loadBriefs();
+}
+let briefBusy = false;
+async function makeBrief(auto = false) {
+  const c = selected?.caller;
+  if (!c || briefBusy) return;
+  if (!c.consent_data) { $("prep-msg").textContent = "Esta persona no dio permiso para usar sus datos."; return; }
+  briefBusy = true; $("prep").classList.add("loading"); $("prep-btn").disabled = true;
+  $("prep-msg").textContent = auto ? "Perfil completo ✨ Preparando el resumen…" : "Preparando el resumen… (tarda unos segundos)";
+  const id = c.id;
+  try {
+    const { data, error } = await sb.functions.invoke("caller-brief", { body: { caller_id: id } });
+    let msg = "";
+    if (error) {
+      try { msg = (await error.context?.json?.())?.message || ""; } catch { /* ignore */ }
+      $("prep-msg").textContent = msg || "No se pudo preparar ahora. Intenta otra vez.";
+    } else if (data?.brief && selected?.caller?.id === id) {
+      briefs = [data.brief, ...briefs]; renderBriefs(); $("prep-msg").textContent = "Listo.";
+    }
+  } finally {
+    briefBusy = false; $("prep").classList.remove("loading"); $("prep-btn").disabled = !selected?.caller;
+  }
+}
+$("prep-btn").addEventListener("click", () => makeBrief(false));
+
+// ---------- search: people and brief topics ----------
+let qTimer = null;
+async function openCaller(callerId) {
+  let bk = bookings.find((b) => b.caller_id === callerId);
+  if (!bk) {
+    const { data } = await sb.from("bookings").select("*, caller:callers(*)").eq("caller_id", callerId).order("start_at", { ascending: false }).limit(1);
+    bk = (data || [])[0];
+  }
+  if (!bk) return;
+  selected = bk; pinned = !bookings.includes(bk); openQuest = null;
+  show("q-results", false); $("q").value = "";
+  renderAgenda(); renderCaller();
+  $("caller").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("q").addEventListener("input", () => {
+  clearTimeout(qTimer);
+  const q = $("q").value.trim();
+  if (q.length < 2) { show("q-results", false); return; }
+  qTimer = setTimeout(async () => {
+    const { data, error } = await sb.rpc("search_callers", { q });
+    if ($("q").value.trim() !== q) return;
+    const ul = $("q-results"); ul.replaceChildren();
+    const seen = new Set();
+    for (const r of data || []) {
+      const key = r.caller_id + r.kind;
+      if (seen.has(key)) continue; seen.add(key);
+      ul.append(el("li", {}, el("button", { type: "button", onclick: () => openCaller(r.caller_id) },
+        el("span", { class: "k" }, r.kind === "persona" ? "Persona" : "En su resumen"),
+        el("span", {}, r.name || "Sin nombre"),
+        r.snippet ? el("span", { class: "s" }, r.snippet) : "")));
+    }
+    if (!ul.childElementCount) ul.append(el("li", { class: "none" }, error ? "No se pudo buscar." : "Nada encontrado."));
+    show("q-results", true);
+  }, 300);
+});
+$("q").addEventListener("keydown", (e) => { if (e.key === "Escape") { show("q-results", false); $("q").blur(); } });
+document.addEventListener("click", (e) => { if (!e.target.closest(".search")) show("q-results", false); });
 
 // ---------- voice notes (browser speech-to-text, Spanish) ----------
 (() => {

@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=3">
+<link rel="stylesheet" href="panel.css?v=4">
 </head>
 <body>
 
@@ -43,6 +43,11 @@
     <div class="stack">
       <span class="brand">SpacioDual</span>
       <span class="muted" id="today-label"></span>
+    </div>
+    <div class="search" role="search">
+      <label for="q" class="sr">Buscar persona o tema</label>
+      <input id="q" type="search" placeholder="Buscar persona o tema…" autocomplete="off" maxlength="80">
+      <ul id="q-results" class="q-results" hidden></ul>
     </div>
     <div class="top-right">
       <div class="card pill score" id="day-score-pill" hidden><span class="lbl">Perfiles de hoy</span><span class="big" id="day-score">--</span></div>
@@ -111,9 +116,12 @@
     <!-- Session -->
     <section class="card col-session accent" aria-labelledby="session-title">
       <h2 id="session-title" class="h2">Sesión</h2>
-      <div class="soon">
-        <p class="lbl">Asistente de sesión</p>
-        <p class="small">Llega en la fase 2: escuchará la llamada (solo si la persona lo permite) y te dará sugerencias.</p>
+      <div class="prep" id="prep">
+        <div class="row space"><p class="lbl">Preparación ✨</p><button class="btn ghost small-btn" type="button" id="prep-btn">Preparar resumen</button></div>
+        <div id="prep-body" class="prep-body"></div>
+        <p class="muted small" id="prep-msg" role="status"></p>
+        <details id="prep-old" hidden><summary class="small">Resúmenes anteriores</summary><ul id="prep-list" class="notes"></ul></details>
+        <p class="tiny">Lo prepara la IA solo con lo que la persona compartió. Léelo como apoyo, no como verdad.</p>
       </div>
       <form id="note-form" class="stack gap">
         <label for="note" class="lbl">Notas de Patria</label>
@@ -163,6 +171,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=3"></script>
+<script type="module" src="panel.js?v=4"></script>
 </body>
 </html>
