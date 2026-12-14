@@ -78,3 +78,54 @@ textarea{resize:vertical}
 .timer-btn{flex:none;min-width:36px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .timer-btn.on{background:var(--teal);border-color:var(--teal);color:#fff}
 .cancel-link{all:unset;cursor:pointer;color:var(--teal-d);text-decoration:underline;font-size:13px;margin-top:8px}
+
+/* v3: profile missions, photo, astral profile, dictation */
+.ring-wrap{position:relative;width:112px;height:112px;flex:none}
+.ring{position:absolute;inset:0;width:112px;height:112px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7}
+.ring-bg{stroke:#eee8de}
+.ring-fg{stroke:var(--teal);stroke-linecap:round;stroke-dasharray:339.3;stroke-dashoffset:339.3;transition:stroke-dashoffset .6s ease}
+.ring-wrap.full .ring-fg{stroke:#c49a3a}
+.ring-wrap .photo{position:absolute;left:8px;top:8px;cursor:pointer}
+.ring-wrap .photo:focus-within{outline:3px solid var(--teal);outline-offset:2px}
+.ring-count{position:absolute;right:-4px;bottom:0;background:var(--teal-d);color:#fff;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:999px}
+.ring-wrap.full .ring-count{background:#c49a3a}
+.quests{background:var(--cream);border-radius:12px;padding:14px;margin-bottom:16px}
+.level{font-size:13px;font-weight:600;color:var(--teal-d)}
+.quest-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.quest{background:#fff;border:1px solid var(--line);border-radius:10px}
+.quest>button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;width:100%;padding:10px 12px;min-height:44px}
+.quest>button:focus-visible{outline:3px solid var(--teal);border-radius:10px}
+.quest .ic{font-size:18px;width:24px;text-align:center}
+.quest .q{font-size:13px;color:var(--muted)}
+.quest .pts{margin-left:auto;font-size:12px;color:var(--teal-d);font-weight:600;white-space:nowrap}
+.quest form{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.quest form .row input{flex:1;min-width:0;width:auto}
+.quest.won{animation:won .7s ease}
+@keyframes won{0%{transform:scale(1)}40%{transform:scale(1.03);background:#eaf1f0}100%{transform:scale(1)}}
+.places{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.places button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:8px;background:var(--cream);font-size:14px}
+.places button:hover,.places button:focus-visible{background:#eaf1f0}
+.quest-done{font-weight:600;color:#8a6a1f;text-align:center;padding:8px}
+.quest-intro{background:var(--cream);border-radius:12px;padding:14px;margin-bottom:16px}
+.quest-intro p{margin:0}
+.astro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.astro div{background:var(--cream);border-radius:10px;padding:10px;text-align:center}
+.astro .k{display:block;font-size:12px;color:var(--muted)}
+.astro .v{display:block;font-weight:600;font-size:14px}
+.astro .n{display:block;font-size:11px;color:var(--muted)}
+.astro .off .v{color:var(--muted);font-weight:500}
+.agenda .dot{width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--teal-d);background:conic-gradient(var(--teal) calc(var(--p)*1%),#e4ded3 0)}
+.agenda .dot span{width:22px;height:22px;border-radius:50%;background:var(--cream);display:flex;align-items:center;justify-content:center}
+.agenda li.now .dot span{background:#eaf1f0}
+.agenda .dot.full{background:#c49a3a}
+.score .big{color:#8a6a1f}
+.mic.on{background:#b3412e;border-color:#b3412e;color:#fff}
+.burst{position:fixed;inset:0;pointer-events:none;z-index:9}
+.burst i{position:absolute;width:8px;height:8px;border-radius:2px;animation:fall 1.4s ease-out forwards}
+@keyframes fall{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.quest.won,.burst i{animation:none}.ring-fg{transition:none}}
+.done-chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px}
+.done-chip{border:0;cursor:pointer;font:500 12px Inter,sans-serif;min-height:28px}
+.done-chip:hover{background:#d9e8e6}
+.done-chip.won{animation:won .7s ease}

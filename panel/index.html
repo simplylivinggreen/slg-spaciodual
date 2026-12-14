@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=2">
+<link rel="stylesheet" href="panel.css?v=3">
 </head>
 <body>
 
@@ -45,6 +45,7 @@
       <span class="muted" id="today-label"></span>
     </div>
     <div class="top-right">
+      <div class="card pill score" id="day-score-pill" hidden><span class="lbl">Perfiles de hoy</span><span class="big" id="day-score">--</span></div>
       <div class="card pill"><span class="lbl">Hora</span><span class="big" id="clock">--</span></div>
       <div class="card pill accent"><span class="lbl" id="countdown-label">Próxima llamada en</span><span class="big tabnum" id="countdown">--</span></div>
       <a class="btn" id="join-btn" href="#" target="_blank" rel="noopener" hidden>Entrar a la llamada</a>
@@ -57,25 +58,40 @@
     <section class="card col-caller" aria-labelledby="caller-name">
       <div id="caller-empty" class="muted">No hay llamadas pendientes hoy.</div>
       <div id="caller" hidden>
+        <div id="make-profile" class="quest-intro" hidden>
+          <p class="small">Esta cita se añadió a mano. Crea su ficha para empezar las misiones.</p>
+          <button class="btn small-btn" type="button" id="make-profile-btn">Crear ficha</button>
+        </div>
         <div class="caller-head">
-          <div class="photo" id="photo" aria-hidden="true"></div>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="ring-bg"/><circle cx="60" cy="60" r="54" class="ring-fg" id="ring-fg"/></svg>
+            <label class="photo" id="photo" title="Añadir o cambiar foto"><input type="file" id="photo-input" accept="image/*" capture="user" class="sr"><span id="photo-initial"></span><span class="sr">Añadir o cambiar foto</span></label>
+            <span class="ring-count" id="ring-count"></span>
+          </div>
           <div class="stack">
             <h1 id="caller-name" class="name"></h1>
             <span class="muted" id="caller-when"></span>
             <span class="chip" id="caller-service"></span>
           </div>
         </div>
+        <div class="quests" id="quests" aria-live="polite">
+          <div class="row space"><p class="lbl">Misiones de perfil</p><span class="level" id="level"></span></div>
+          <ul id="quest-list" class="quest-list"></ul>
+          <div id="quest-done" class="quest-done" hidden>✨ Perfil completo. ¡Gracias, Patria!</div>
+        </div>
         <dl class="facts">
           <div><dt>Nombre</dt><dd id="f-first"></dd></div>
           <div><dt>Apellidos</dt><dd id="f-last"></dd></div>
           <div><dt>Nacimiento</dt><dd id="f-dob"></dd></div>
           <div><dt>Edad</dt><dd id="f-age"></dd></div>
+          <div><dt>Hora de nacimiento</dt><dd id="f-btime"></dd></div>
+          <div><dt>Lugar de nacimiento</dt><dd id="f-bplace"></dd></div>
           <div><dt>Teléfono</dt><dd id="f-phone"></dd></div>
           <div><dt>Correo</dt><dd id="f-email" class="wrap-any"></dd></div>
         </dl>
         <div class="block">
-          <p class="lbl">Signo</p>
-          <div class="chips"><span class="chip" id="f-sign"></span></div>
+          <p class="lbl">Perfil astral</p>
+          <div class="astro" id="f-astro"></div>
         </div>
         <div class="block">
           <p class="lbl">Lo que nos contó al reservar</p>
@@ -101,8 +117,8 @@
       </div>
       <form id="note-form" class="stack gap">
         <label for="note" class="lbl">Notas de Patria</label>
-        <textarea id="note" rows="6" placeholder="Lo que quieras recordar de esta llamada…"></textarea>
-        <div class="row"><button class="btn" type="submit">Guardar nota</button><span id="note-msg" class="muted small" role="status"></span></div>
+        <textarea id="note" rows="6" placeholder="Escribe o pulsa 🎙 Dictar y habla…"></textarea>
+        <div class="row"><button class="btn" type="submit">Guardar nota</button><button class="btn ghost mic" type="button" id="mic-btn" hidden>🎙 Dictar</button><span id="note-msg" class="muted small" role="status"></span></div>
       </form>
       <div>
         <p class="lbl">Notas anteriores de esta persona</p>
@@ -147,6 +163,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=2"></script>
+<script type="module" src="panel.js?v=3"></script>
 </body>
 </html>

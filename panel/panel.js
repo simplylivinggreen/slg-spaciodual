@@ -1,5 +1,6 @@
 // SpacioDual — Patria's panel. Data lives in Supabase; row-level security only lets staff read it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { chart } from "./astro.js?v=3";
 
 const SUPABASE_URL = "https://umjfqwvbcbixkhiyfdhi.supabase.co";
 const SUPABASE_KEY = "sb_publishable_g277_rVVhKEj0mEt-CL3Xg__-qML9Wa"; // public by design; RLS protects the data
@@ -29,15 +30,6 @@ function age(dob) {
   let a = t.getFullYear() - y;
   if (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d)) a--;
   return a;
-}
-function sign(dob) {
-  if (!dob) return null;
-  const [, m, d] = dob.split("-").map(Number);
-  const md = m * 100 + d;
-  const z = [[120, "Capricornio"], [219, "Acuario"], [320, "Piscis"], [420, "Aries"], [521, "Tauro"], [621, "Géminis"],
-    [722, "Cáncer"], [823, "Leo"], [923, "Virgo"], [1023, "Libra"], [1122, "Escorpio"], [1221, "Sagitario"], [1231, "Capricornio"]];
-  for (const [lim, name] of z) if (md <= lim) return name;
-  return "Capricornio";
 }
 function socialHref(v, base) {
   if (!v) return null;
@@ -95,7 +87,7 @@ async function loadAll() {
   if (!selected || !bookings.find((x) => x.id === selected.id)) {
     selected = bookings.find((x) => nextBooking && x.id === nextBooking.id) || bookings.find((x) => x.status === "accepted") || nextBooking;
   }
-  renderAgenda(); renderCaller(); renderTasks(); tick();
+  renderAgenda(); renderCaller(); renderTasks(); renderDayScore(); tick();
 }
 
 // ---------- render ----------
@@ -106,8 +98,9 @@ function renderAgenda() {
     const c = bk.caller || {};
     const who = [c.first_name, c.last_name].filter(Boolean).join(" ") || bk.title || c.email || "Sin nombre";
     const li = el("li", { class: (selected && selected.id === bk.id ? "now " : "") + (bk.status === "cancelled" ? "cancelled" : "") });
-    li.append(el("button", { type: "button", onclick: () => { selected = bk; renderAgenda(); renderCaller(); } },
+    li.append(el("button", { type: "button", onclick: () => { selected = bk; openQuest = null; renderAgenda(); renderCaller(); } },
       el("span", { class: "t" }, fmtTime(new Date(bk.start_at))),
+      dot(bk.caller),
       el("span", { class: "stack" },
         el("span", {}, bk.service ? `${who} · ${bk.service}` : who),
         el("span", { class: "muted small" }, (bk.mode === "presencial" ? "Presencial" : "En línea") + (bk.status === "cancelled" ? " · Cancelada" : "")))));
@@ -133,16 +126,19 @@ async function renderCaller() {
       if (!error) loadAll();
     } }, "Cancelar esta cita presencial"));
   }
-  const ph = $("photo");
-  if (c.photo_url) { ph.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`; ph.textContent = ""; }
-  else { ph.style.backgroundImage = ""; ph.textContent = (c.first_name || "?").charAt(0).toUpperCase(); }
+  renderPhoto(c);
+  show("make-profile", !selected.caller);
+  $("photo-input").disabled = !selected.caller;
   $("f-first").textContent = c.first_name || "—";
   $("f-last").textContent = c.last_name || "—";
   $("f-dob").textContent = c.birth_date ? new Date(c.birth_date + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "—";
   const a = age(c.birth_date); $("f-age").textContent = a !== null ? `${a} años` : "—";
   $("f-phone").replaceChildren(c.phone ? el("a", { href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, c.phone) : "—");
   $("f-email").replaceChildren(c.email ? el("a", { href: "mailto:" + c.email }, c.email) : "—");
-  $("f-sign").textContent = sign(c.birth_date) ? "Sol en " + sign(c.birth_date) : "Sin fecha de nacimiento";
+  $("f-btime").textContent = c.birth_time_unknown ? "No la sabe" : (c.birth_time ? fmtClock(c.birth_time) : "—");
+  $("f-bplace").textContent = c.birth_place ? c.birth_place + (c.birth_lat == null ? " (sin confirmar)" : "") : "—";
+  renderAstro(c);
+  renderQuests();
   $("f-reason").textContent = selected.reason ? `"${selected.reason}"` : "No escribió nada.";
   const soc = $("f-social"); soc.replaceChildren();
   const ig = socialHref(c.instagram, "https://instagram.com/"), fb = socialHref(c.facebook, "https://facebook.com/");
@@ -265,6 +261,265 @@ $("inperson-form").addEventListener("submit", async (e) => {
 
 $("prev-day").addEventListener("click", () => { day = addDays(day, -1); selected = null; loadAll(); });
 $("next-day").addEventListener("click", () => { day = addDays(day, 1); selected = null; loadAll(); });
+
+// ---------- caller profile: missions, photo, astral ----------
+const fmtClock = (t) => { const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return fmtTime(d); };
+const QUESTS = [
+  { k: "photo", ic: "📷", t: "Foto", q: "Tómale o sube una foto (con su permiso).", pts: 15, done: (c) => !!c.photo_url, kind: "photo" },
+  { k: "last_name", ic: "🪪", t: "Apellidos", q: "«¿Cuáles son tus apellidos?»", pts: 10, kind: "text" },
+  { k: "email", ic: "✉️", t: "Correo", q: "«¿A qué correo te envío la confirmación?»", pts: 10, kind: "email" },
+  { k: "phone", ic: "📞", t: "Teléfono", q: "«¿A qué número te escribo para recordarte las citas?»", pts: 10, kind: "tel" },
+  { k: "birth_date", ic: "🎂", t: "Fecha de nacimiento", q: "«¿Qué día naciste?»", pts: 15, kind: "date" },
+  { k: "birth_time", ic: "🕰️", t: "Hora de nacimiento", q: "«¿Sabes a qué hora naciste? Con eso veo tu Luna y tu Ascendente.»", pts: 15, done: (c) => !!c.birth_time || !!c.birth_time_unknown, kind: "time" },
+  { k: "birth_place", ic: "📍", t: "Lugar de nacimiento", q: "«¿En qué ciudad naciste?»", pts: 15, done: (c) => c.birth_lat != null, kind: "place" },
+  { k: "social", ic: "💬", t: "Redes", q: "«¿Tienes Instagram o Facebook?»", pts: 10, done: (c) => !!(c.instagram || c.facebook), kind: "social" },
+];
+const isDone = (qd, c) => (qd.done ? qd.done(c) : !!c[qd.k]);
+const TOTAL = QUESTS.reduce((a, q) => a + q.pts, 0);
+function profile(c) {
+  if (!c) return { n: 0, of: QUESTS.length, pts: 0, pct: 0 };
+  const won = QUESTS.filter((q) => isDone(q, c));
+  const pts = won.reduce((a, q) => a + q.pts, 0);
+  return { n: won.length, of: QUESTS.length, pts, pct: Math.round(pts / TOTAL * 100) };
+}
+function level(pct) {
+  if (pct >= 100) return "✨ Perfil completo";
+  if (pct >= 70) return "🌸 Flor";
+  if (pct >= 40) return "🌿 Brote";
+  return "🌱 Semilla";
+}
+function dot(c) {
+  const p = profile(c);
+  return el("span", { class: "dot" + (p.pct >= 100 ? " full" : ""), style: `--p:${p.pct}`, title: c ? `Perfil ${p.n}/${p.of}` : "Sin ficha" },
+    el("span", {}, c ? (p.pct >= 100 ? "✓" : `${p.n}`) : "—"));
+}
+function renderDayScore() {
+  const people = new Map();
+  for (const b of bookings) if (b.status !== "cancelled") people.set(b.caller_id || b.id, b.caller);
+  show("day-score-pill", people.size > 0);
+  const full = [...people.values()].filter((c) => profile(c).pct >= 100).length;
+  $("day-score").textContent = `★ ${full}/${people.size}`;
+}
+
+const photoUrls = new Map();
+async function renderPhoto(c) {
+  const ph = $("photo"), ini = $("photo-initial");
+  const src = c.photo_url || "";
+  let url = null;
+  if (/^https:\/\//.test(src)) url = src;
+  else if (src) {
+    url = photoUrls.get(src);
+    if (!url) {
+      const { data } = await sb.storage.from("caller-photos").createSignedUrl(src, 3600);
+      url = data?.signedUrl || null;
+      if (url) photoUrls.set(src, url);
+    }
+  }
+  if (url) { ph.style.backgroundImage = `url("${encodeURI(url)}")`; ini.textContent = ""; }
+  else { ph.style.backgroundImage = ""; ini.textContent = (c.first_name || selected?.title || "?").charAt(0).toUpperCase(); }
+}
+// Shrink to 512px JPEG in the browser: smaller upload, and it drops the phone's location data.
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 512 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob((b) => (b ? res(b) : rej(new Error("photo"))), "image/jpeg", 0.85);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+$("photo-input").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0]; e.target.value = "";
+  const c = selected?.caller;
+  if (!f || !c) return;
+  try {
+    const blob = await shrink(f);
+    const path = `${c.id}/${Date.now()}.jpg`;
+    const { error } = await sb.storage.from("caller-photos").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+    if (error) throw error;
+    await saveCaller({ photo_url: path }, "photo");
+  } catch { flash("No se pudo subir la foto. Intenta otra vez."); }
+});
+
+function flash(msg) { $("note-msg").textContent = msg; }
+
+async function saveCaller(patch, questKey) {
+  const c = selected?.caller;
+  if (!c) return false;
+  const before = profile(c).pct;
+  const { data, error } = await sb.from("callers").update(patch).eq("id", c.id).select().single();
+  if (error) { flash(error.code === "23505" ? "Ese correo ya es de otra ficha." : "No se guardó. Intenta otra vez."); return false; }
+  for (const b of bookings) if (b.caller_id === c.id) b.caller = Object.assign(b.caller || {}, data);
+  if (nextBooking?.caller_id === c.id) nextBooking.caller = Object.assign(nextBooking.caller || {}, data);
+  Object.assign(c, data);
+  openQuest = null;
+  await renderCaller(); renderAgenda(); renderDayScore();
+  const li = document.querySelector(`[data-quest="${questKey}"]`);
+  if (li) { li.classList.remove("won"); void li.offsetWidth; li.classList.add("won"); }
+  if (before < 100 && profile(c).pct >= 100) burst();
+  return true;
+}
+
+function burst() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = el("div", { class: "burst", "aria-hidden": "true" });
+  const colors = ["#417571", "#c49a3a", "#e9c46a", "#8fb8b4", "#d98c6a"];
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 260;
+    box.append(el("i", { style: `left:50%;top:40%;background:${colors[i % 5]};--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r + 120}px` }));
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 1600);
+}
+
+function renderAstro(c) {
+  const box = $("f-astro"); box.replaceChildren();
+  const ch = chart(c);
+  const cell = (k, v, note, off) => el("div", { class: off ? "off" : "" }, el("span", { class: "k" }, k), el("span", { class: "v" }, v), note ? el("span", { class: "n" }, note) : "");
+  if (!ch) { box.append(cell("☉ Sol", "—", "Falta la fecha", true), cell("☽ Luna", "—", "Falta la fecha", true), cell("↑ Ascendente", "—", "Falta fecha, hora y lugar", true)); return; }
+  box.append(cell("☉ Sol", ch.sun.sign, ch.sun.note));
+  box.append(cell("☽ Luna", ch.moon.sign, ch.moon.note || (ch.moon.sure && !(c.birth_time && c.birth_tz) ? "segura para ese día" : "")));
+  if (ch.rising) box.append(cell("↑ Ascendente", ch.rising.sign, ch.rising.note));
+  else box.append(cell("↑ Ascendente", "—", c.birth_time_unknown ? "Sin hora no se puede" : !c.birth_time ? "Falta la hora" : "Falta confirmar el lugar", true));
+}
+
+let openQuest = null;
+function renderQuests() {
+  const c = selected?.caller;
+  show("quests", !!c);
+  if (!c) { $("ring-fg").style.strokeDashoffset = 339.3; $("ring-count").textContent = ""; $("ring-count").closest(".ring-wrap").classList.remove("full"); return; }
+  const p = profile(c);
+  $("ring-fg").style.strokeDashoffset = (339.3 * (1 - p.pct / 100)).toFixed(1);
+  $("ring-count").textContent = `${p.n}/${p.of}`;
+  $("ring-count").closest(".ring-wrap").classList.toggle("full", p.pct >= 100);
+  $("level").textContent = `${level(p.pct)} · ${p.pts} pts`;
+  show("quest-done", p.pct >= 100);
+  const ul = $("quest-list"); ul.replaceChildren();
+  const ordered = [...QUESTS].sort((a, b) => isDone(a, c) - isDone(b, c));
+  const doneChips = el("li", { class: "done-chips" });
+  for (const qd of ordered) {
+    const done = isDone(qd, c);
+    if (done && openQuest !== qd.k) { // finished missions: small chip, tap to edit
+      doneChips.append(el("button", { type: "button", class: "chip done-chip", "data-quest": qd.k, title: "Toca para cambiar", onclick: () => {
+        if (qd.kind === "photo") { $("photo-input").click(); return; }
+        openQuest = qd.k; renderQuests();
+      } }, `✓ ${qd.t}`));
+      continue;
+    }
+    const li = el("li", { class: "quest" + (done ? " is-done" : ""), "data-quest": qd.k });
+    const head = el("button", { type: "button", "aria-expanded": String(openQuest === qd.k), onclick: () => {
+      if (qd.kind === "photo") { $("photo-input").click(); return; }
+      openQuest = openQuest === qd.k ? null : qd.k; renderQuests();
+    } },
+      el("span", { class: "ic" }, done ? "✅" : qd.ic),
+      el("span", { class: "stack" }, el("span", {}, qd.t), el("span", { class: "q" }, done ? "Hecho · toca para cambiar" : qd.q)),
+      el("span", { class: "pts" }, done ? `+${qd.pts}` : `${qd.pts} pts`));
+    li.append(head);
+    if (openQuest === qd.k) li.append(questForm(qd, c));
+    ul.append(li);
+  }
+  if (doneChips.childElementCount) ul.append(doneChips);
+}
+
+const regionName = new Intl.DisplayNames(["es"], { type: "region" });
+function questForm(qd, c) {
+  const f = el("form", {});
+  const msg = el("span", { class: "muted small", role: "status" });
+  const save = (patch) => async (e) => { e?.preventDefault?.(); msg.textContent = "Guardando…"; if (!(await saveCaller(patch(), qd.k))) msg.textContent = ""; };
+  const input = (props) => { const i = el("input", props); setTimeout(() => i.focus(), 0); return i; };
+  if (qd.kind === "text" || qd.kind === "email" || qd.kind === "tel") {
+    const i = input({ type: qd.kind === "text" ? "text" : qd.kind, required: "", maxlength: "120", value: c[qd.k] || "", "aria-label": qd.t });
+    f.addEventListener("submit", save(() => ({ [qd.k]: qd.kind === "email" ? i.value.trim().toLowerCase() : i.value.trim() })));
+    f.append(el("div", { class: "row" }, i, el("button", { class: "btn", type: "submit" }, "Guardar")));
+  } else if (qd.kind === "date") {
+    const i = input({ type: "date", required: "", max: ymd(new Date()), min: "1900-01-01", value: c.birth_date || "", "aria-label": qd.t });
+    f.addEventListener("submit", save(() => ({ birth_date: i.value })));
+    f.append(el("div", { class: "row" }, i, el("button", { class: "btn", type: "submit" }, "Guardar")));
+  } else if (qd.kind === "time") {
+    const i = input({ type: "time", value: c.birth_time ? c.birth_time.slice(0, 5) : "", "aria-label": qd.t });
+    f.addEventListener("submit", (e) => { if (!i.value) { e.preventDefault(); i.focus(); return; } save(() => ({ birth_time: i.value, birth_time_unknown: false }))(e); });
+    f.append(el("div", { class: "row" }, i, el("button", { class: "btn", type: "submit" }, "Guardar"),
+      el("button", { class: "btn ghost", type: "button", onclick: save(() => ({ birth_time: null, birth_time_unknown: true })) }, "No la sabe")));
+  } else if (qd.kind === "place") {
+    const i = input({ type: "search", required: "", maxlength: "120", placeholder: "Ciudad, país", value: c.birth_place || "", "aria-label": qd.t });
+    const list = el("ul", { class: "places" });
+    const search = async (e) => {
+      e?.preventDefault?.();
+      const q = i.value.trim(); if (q.length < 2) return;
+      msg.textContent = "Buscando…"; list.replaceChildren();
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=es&format=json&name=${encodeURIComponent(q.split(",")[0])}`);
+        const j = await r.json();
+        const res = j.results || [];
+        msg.textContent = res.length ? "Elige el lugar correcto:" : "No lo encontré. Prueba solo con el nombre de la ciudad.";
+        for (const p of res) {
+          const country = p.country || (p.country_code ? regionName.of(p.country_code) : "");
+          const label = [...new Set([p.name, p.admin1, country].filter(Boolean))].join(", ");
+          list.append(el("li", {}, el("button", { type: "button", onclick: save(() => ({ birth_place: label, birth_lat: p.latitude, birth_lng: p.longitude, birth_tz: p.timezone })) }, label)));
+        }
+      } catch { msg.textContent = "No se pudo buscar ahora. Intenta otra vez."; }
+    };
+    f.addEventListener("submit", search);
+    f.append(el("div", { class: "row" }, i, el("button", { class: "btn", type: "submit" }, "Buscar")), list);
+    if (c.birth_place && c.birth_lat == null) setTimeout(search, 0);
+  } else if (qd.kind === "social") {
+    const ig = input({ type: "text", maxlength: "100", placeholder: "Instagram (@usuario)", value: c.instagram || "", "aria-label": "Instagram" });
+    const fb = el("input", { type: "text", maxlength: "100", placeholder: "Facebook (nombre o enlace)", value: c.facebook || "", "aria-label": "Facebook" });
+    f.addEventListener("submit", (e) => {
+      if (!ig.value.trim() && !fb.value.trim()) { e.preventDefault(); msg.textContent = "Escribe al menos una."; return; }
+      save(() => ({ instagram: ig.value.trim() || null, facebook: fb.value.trim() || null }))(e);
+    });
+    f.append(ig, fb, el("div", { class: "row" }, el("button", { class: "btn", type: "submit" }, "Guardar")));
+  }
+  f.append(msg);
+  return f;
+}
+
+// in-person booking with no profile yet: create one and link it
+$("make-profile-btn").addEventListener("click", async () => {
+  const bk = selected; if (!bk || bk.caller) return;
+  const parts = String(bk.title || "").trim().split(/\s+/);
+  const { data: c, error } = await sb.from("callers").insert({ first_name: parts[0] || null, last_name: parts.slice(1).join(" ") || null, consent_data: true }).select().single();
+  if (error) { flash("No se pudo crear la ficha."); return; }
+  await sb.from("bookings").update({ caller_id: c.id }).eq("id", bk.id);
+  bk.caller_id = c.id; bk.caller = c;
+  renderCaller(); renderAgenda(); renderDayScore();
+});
+
+// ---------- voice notes (browser speech-to-text, Spanish) ----------
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = $("mic-btn");
+  if (!SR) return; // browser without dictation: typing still works
+  btn.hidden = false;
+  let rec = null, on = false, base = "";
+  const stop = () => { on = false; btn.classList.remove("on"); btn.textContent = "🎙 Dictar"; rec?.stop(); };
+  btn.addEventListener("click", () => {
+    if (on) { stop(); return; }
+    rec = new SR(); rec.lang = "es-PR"; rec.continuous = true; rec.interimResults = true;
+    const ta = $("note"); base = ta.value ? ta.value.replace(/\s*$/, " ") : "";
+    let finals = "";
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finals += t.trim() + " "; else interim += t;
+      }
+      ta.value = base + finals + interim;
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { flash("Permite el micrófono para dictar."); stop(); } };
+    rec.onend = () => { if (on) { base = $("note").value.replace(/\s*$/, " "); finals = ""; try { rec.start(); } catch { stop(); } } };
+    rec.start(); on = true; btn.classList.add("on"); btn.textContent = "■ Parar";
+    flash("Escuchando… habla con calma. Puedes corregir antes de guardar.");
+  });
+  $("note-form").addEventListener("submit", () => { if (on) stop(); }, true);
+})();
 
 // ---------- clock + countdown ----------
 function tick() {
