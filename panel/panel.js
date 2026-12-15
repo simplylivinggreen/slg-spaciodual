@@ -69,7 +69,8 @@ function authMsg(error) {
   const m = String(error?.message || "");
   if (code === "email_not_confirmed" || /not confirmed/i.test(m)) return "Todavía no confirmaste tu correo. Abre el correo más reciente que te enviamos (mira también en spam) y toca el enlace. Después entra aquí.";
   if (code === "invalid_credentials" || /invalid login/i.test(m)) return "El correo o la contraseña no coinciden. Si no la recuerdas, toca «¿Olvidaste tu contraseña?».";
-  if (code === "over_email_send_rate_limit" || /security purposes|rate limit/i.test(m)) return "Ya te enviamos un correo hace un momento. Espera un minuto y revisa tu bandeja (y spam) antes de pedir otro.";
+  if (/security purposes|after \d+ seconds/i.test(m)) return "Ya te enviamos un correo hace un momento. Espera un minuto y revisa tu bandeja (y spam) antes de pedir otro.";
+  if (code === "over_email_send_rate_limit" || /rate limit/i.test(m)) return "Se alcanzó el límite de correos por hora. Prueba de nuevo en una hora (un solo toque). Mientras tanto, si recuerdas tu contraseña, entra con ella.";
   if (code === "weak_password" || /weak|at least/i.test(m)) return "Esa contraseña es muy débil. Usa al menos 8 caracteres, mezclando letras y números.";
   if (code === "same_password") return "Esa es tu contraseña actual. Escribe una distinta.";
   if (/fetch|network/i.test(m)) return "No hay conexión. Revisa el internet e intenta de nuevo.";
