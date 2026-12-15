@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=4">
+<link rel="stylesheet" href="panel.css?v=5">
 </head>
 <body>
 
@@ -23,8 +23,25 @@
       <input id="password" type="password" autocomplete="current-password" required minlength="8">
       <button class="btn" type="submit">Entrar</button>
       <button class="btn ghost" type="button" id="signup-btn">Crear mi contraseña (primera vez)</button>
+      <button class="linkbtn" type="button" id="forgot-btn">¿Olvidaste tu contraseña?</button>
     </form>
-    <p id="login-msg" class="muted" role="status"></p>
+    <p id="login-msg" class="muted" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<!-- New password (after the reset email) -->
+<main id="recover" class="login" hidden>
+  <div class="card login-card">
+    <h1 class="brand">SpacioDual</h1>
+    <p class="muted">Escribe tu contraseña nueva.</p>
+    <form id="recover-form">
+      <label for="new-password">Contraseña nueva (mínimo 8 caracteres)</label>
+      <input id="new-password" type="password" autocomplete="new-password" required minlength="8">
+      <label for="new-password2">Repítela</label>
+      <input id="new-password2" type="password" autocomplete="new-password" required minlength="8">
+      <button class="btn" type="submit">Guardar y entrar</button>
+    </form>
+    <p id="recover-msg" class="muted" role="status" aria-live="polite"></p>
   </div>
 </main>
 
@@ -171,6 +188,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=4"></script>
+<script type="module" src="panel.js?v=5"></script>
 </body>
 </html>

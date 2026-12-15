@@ -151,3 +151,6 @@ textarea{resize:vertical}
 .q-results .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .q-results .s{font-size:13px;color:var(--soft)}
 .q-results li.none{padding:8px 10px;font-size:13px;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:4px 0;color:var(--teal-d);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;align-self:center}
+.btn[disabled],.linkbtn[disabled]{opacity:.55;cursor:not-allowed}
+#login-msg.err,#recover-msg.err{color:#a3341f}

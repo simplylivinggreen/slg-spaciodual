@@ -2,6 +2,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { chart } from "./astro.js?v=4";
 
+// Read what the email link put in the address before the Supabase client clears it.
+const HASH = new URLSearchParams(location.hash.slice(1));
+let recovering = HASH.get("type") === "recovery";
+
 const SUPABASE_URL = "https://umjfqwvbcbixkhiyfdhi.supabase.co";
 const SUPABASE_KEY = "sb_publishable_g277_rVVhKEj0mEt-CL3Xg__-qML9Wa"; // public by design; RLS protects the data
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -49,6 +53,8 @@ function el(tag, props = {}, ...kids) {
 
 // ---------- auth ----------
 async function boot() {
+  if (recovering) { show("login", false); show("pending", false); show("app", false); show("recover", true); return; }
+  show("recover", false);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show("login", true); show("app", false); show("pending", false); return; }
   const { data: staff } = await sb.from("staff").select("name").eq("user_id", session.user.id).maybeSingle();
@@ -57,19 +63,88 @@ async function boot() {
   await loadAll();
 }
 
+// Plain-Spanish messages for what Supabase answers.
+function authMsg(error) {
+  const code = error?.code || "";
+  const m = String(error?.message || "");
+  if (code === "email_not_confirmed" || /not confirmed/i.test(m)) return "Todavía no confirmaste tu correo. Abre el correo más reciente que te enviamos (mira también en spam) y toca el enlace. Después entra aquí.";
+  if (code === "invalid_credentials" || /invalid login/i.test(m)) return "El correo o la contraseña no coinciden. Si no la recuerdas, toca «¿Olvidaste tu contraseña?».";
+  if (code === "over_email_send_rate_limit" || /security purposes|rate limit/i.test(m)) return "Ya te enviamos un correo hace un momento. Espera un minuto y revisa tu bandeja (y spam) antes de pedir otro.";
+  if (code === "weak_password" || /weak|at least/i.test(m)) return "Esa contraseña es muy débil. Usa al menos 8 caracteres, mezclando letras y números.";
+  if (code === "same_password") return "Esa es tu contraseña actual. Escribe una distinta.";
+  if (/fetch|network/i.test(m)) return "No hay conexión. Revisa el internet e intenta de nuevo.";
+  return "Algo falló. Intenta de nuevo en un minuto. Si sigue pasando, avísale a Sorofe.";
+}
+function say(id, text, isErr = false) { $(id).textContent = text; $(id).classList.toggle("err", isErr); }
+
+// Locks buttons while a request runs, so nothing gets sent twice.
+const loginBtns = () => [...$("login-form").querySelectorAll("button")];
+function lock(on) { loginBtns().forEach((b) => { b.disabled = on; }); }
+// Keeps an email button off for a minute after it sends, with a visible countdown.
+function cooldown(btn, label, secs = 60) {
+  btn.disabled = true;
+  const t = setInterval(() => {
+    secs--;
+    if (secs <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = label; return; }
+    btn.textContent = `${label} (${secs}s)`;
+  }, 1000);
+}
+
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("login-msg").textContent = "Entrando…";
-  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
-  $("login-msg").textContent = error ? "No se pudo entrar: revisa el correo y la contraseña." : "";
-  if (!error) boot();
+  lock(true); say("login-msg", "Entrando…");
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim().toLowerCase(), password: $("password").value });
+  lock(false);
+  if (error) { say("login-msg", authMsg(error), true); return; }
+  say("login-msg", ""); boot();
 });
+
+const SIGNUP_LABEL = "Crear mi contraseña (primera vez)";
 $("signup-btn").addEventListener("click", async () => {
-  const email = $("email").value.trim(), password = $("password").value;
-  if (!email || password.length < 8) { $("login-msg").textContent = "Escribe tu correo y una contraseña de al menos 8 caracteres."; return; }
-  const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
-  $("login-msg").textContent = error ? "No se pudo crear: " + error.message : "Listo. Revisa tu correo para confirmar y luego entra.";
+  const email = $("email").value.trim().toLowerCase(), password = $("password").value;
+  if (!email || password.length < 8) { say("login-msg", "Escribe tu correo y una contraseña de al menos 8 caracteres.", true); return; }
+  lock(true); say("login-msg", "Creando tu cuenta…");
+  const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  lock(false);
+  if (error) { say("login-msg", authMsg(error), true); return; }
+  say("login-msg", "Listo. Te enviamos un correo para confirmar. Ábrelo y toca el enlace (solo el correo más reciente sirve). Guarda la contraseña que escribiste: es la que usarás para entrar.");
+  cooldown($("signup-btn"), SIGNUP_LABEL);
 });
+
+const FORGOT_LABEL = "¿Olvidaste tu contraseña?";
+$("forgot-btn").addEventListener("click", async () => {
+  const email = $("email").value.trim().toLowerCase();
+  if (!email) { say("login-msg", "Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».", true); $("email").focus(); return; }
+  lock(true); say("login-msg", "Enviando…");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  lock(false);
+  if (error) { say("login-msg", authMsg(error), true); return; }
+  say("login-msg", "Si ese correo tiene cuenta, te llegó un enlace para crear una contraseña nueva. Ábrelo en este mismo aparato (mira también en spam).");
+  cooldown($("forgot-btn"), FORGOT_LABEL);
+});
+
+$("recover-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const a = $("new-password").value, b = $("new-password2").value;
+  if (a.length < 8) { say("recover-msg", "Usa al menos 8 caracteres.", true); return; }
+  if (a !== b) { say("recover-msg", "Las dos contraseñas no son iguales.", true); return; }
+  const btn = $("recover-form").querySelector("button"); btn.disabled = true; say("recover-msg", "Guardando…");
+  const { error } = await sb.auth.updateUser({ password: a });
+  btn.disabled = false;
+  if (error) { say("recover-msg", /session|jwt|auth/i.test(String(error.message)) && !error.code ? "Ese enlace ya no sirve. Vuelve a pedir uno con «¿Olvidaste tu contraseña?»." : authMsg(error), true); return; }
+  recovering = false; history.replaceState(null, "", location.pathname);
+  say("recover-msg", ""); boot();
+});
+
+// An email link that failed (used already, or replaced by a newer one) comes back with an error in the address.
+if (HASH.get("error_code") || HASH.get("error")) {
+  recovering = false;
+  const code = HASH.get("error_code");
+  say("login-msg", code === "otp_expired"
+    ? "Ese enlace ya no sirve: caducó, ya se usó, o pediste uno más nuevo. Si ya confirmaste antes, entra con tu contraseña. Si no, toca «Crear mi contraseña» una sola vez y abre el correo más reciente."
+    : "El enlace del correo no funcionó. Intenta entrar con tu contraseña, o pide uno nuevo.", true);
+  history.replaceState(null, "", location.pathname);
+}
 document.querySelectorAll("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); boot(); }));
 
 // ---------- data ----------
@@ -659,5 +734,8 @@ function tick() {
 }
 setInterval(() => { tick(); tickTasks(); }, 1000);
 setInterval(() => { if (!$("app").hidden) loadAll(); }, 60000);
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") boot(); });
+sb.auth.onAuthStateChange((ev) => {
+  if (ev === "PASSWORD_RECOVERY") { recovering = true; boot(); }
+  else if (ev === "SIGNED_OUT") boot();
+});
 boot();
