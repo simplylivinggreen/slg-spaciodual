@@ -100,18 +100,6 @@ $("login-form").addEventListener("submit", async (e) => {
   say("login-msg", ""); boot();
 });
 
-const SIGNUP_LABEL = "Crear mi contraseña (primera vez)";
-$("signup-btn").addEventListener("click", async () => {
-  const email = $("email").value.trim().toLowerCase(), password = $("password").value;
-  if (!email || password.length < 8) { say("login-msg", "Escribe tu correo y una contraseña de al menos 8 caracteres.", true); return; }
-  lock(true); say("login-msg", "Creando tu cuenta…");
-  const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
-  lock(false);
-  if (error) { say("login-msg", authMsg(error), true); return; }
-  say("login-msg", "Listo. Te enviamos un correo para confirmar. Ábrelo y toca el enlace (solo el correo más reciente sirve). Guarda la contraseña que escribiste: es la que usarás para entrar.");
-  cooldown($("signup-btn"), SIGNUP_LABEL);
-});
-
 const FORGOT_LABEL = "¿Olvidaste tu contraseña?";
 $("forgot-btn").addEventListener("click", async () => {
   const email = $("email").value.trim().toLowerCase();
@@ -142,7 +130,7 @@ if (HASH.get("error_code") || HASH.get("error")) {
   recovering = false;
   const code = HASH.get("error_code");
   say("login-msg", code === "otp_expired"
-    ? "Ese enlace ya no sirve: caducó, ya se usó, o pediste uno más nuevo. Si ya confirmaste antes, entra con tu contraseña. Si no, toca «Crear mi contraseña» una sola vez y abre el correo más reciente."
+    ? "Ese enlace ya no sirve: caducó, ya se usó, o pediste uno más nuevo. Entra con tu contraseña, o pide un enlace nuevo con «¿Olvidaste tu contraseña?» y abre el correo más reciente."
     : "El enlace del correo no funcionó. Intenta entrar con tu contraseña, o pide uno nuevo.", true);
   history.replaceState(null, "", location.pathname);
 }
