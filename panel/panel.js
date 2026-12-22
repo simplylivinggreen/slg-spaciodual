@@ -153,6 +153,55 @@ async function loadAll() {
     selected = bookings.find((x) => nextBooking && x.id === nextBooking.id) || bookings.find((x) => x.status === "accepted") || nextBooking;
   }
   renderAgenda(); renderCaller(); renderTasks(); renderDayScore(); tick();
+  loadApps();
+}
+
+// ---------- questionnaires ----------
+let appsOpened = false;
+async function loadApps() {
+  const cols = "id,created_at,name,email,change_wanted,since_when,tried,explore,modality,extra,status,decided_at";
+  const [n, o] = await Promise.all([
+    sb.from("applications").select(cols).eq("status", "new").order("created_at"),
+    sb.from("applications").select(cols).neq("status", "new").order("decided_at", { ascending: false }).limit(30),
+  ]);
+  show("apps", true);
+  if (n.error || o.error) { say("apps-msg", "No se pudieron cargar las solicitudes. Recarga la página.", true); return; }
+  const fresh = n.data, old = o.data;
+  $("apps-count").textContent = fresh.length === 1 ? "1 nueva" : fresh.length ? `${fresh.length} nuevas` : "Ninguna nueva";
+  if (fresh.length && !appsOpened) { $("apps").open = true; appsOpened = true; }
+  $("apps-new").replaceChildren(...fresh.map(appItem));
+  $("apps-old").replaceChildren(...old.map(appItem));
+  show("apps-old-wrap", old.length > 0);
+}
+function appItem(a) {
+  const li = el("li", { class: "app-item" },
+    el("div", {}, el("p", { class: "who" }, a.name), el("a", { href: "mailto:" + a.email, class: "small wrap-any" }, a.email),
+      el("span", { class: "muted small" }, ` · ${cap(fmtDay(new Date(a.created_at)))}`)));
+  const row = (k, v) => { if (v) li.append(el("div", {}, el("p", { class: "lbl" }, k), el("p", { class: "ans" }, v))); };
+  row("Qué quiere cambiar o aclarar", a.change_wanted);
+  row("Hace cuánto", a.since_when);
+  row("Qué ha intentado", a.tried);
+  row("Qué le gustaría explorar", (a.explore || []).join(", "));
+  row("Modalidad que le interesa", a.modality);
+  row("Algo más", a.extra);
+  if (a.status !== "new") li.append(el("span", { class: "chip", style: "align-self:flex-start" }, a.status === "approved" ? "Aprobada · enlace enviado" : "No por ahora"));
+  if (a.status !== "approved") {
+    const btns = el("div", { class: "row" }, el("button", { class: "btn", type: "button", onclick: () => decide(a, "approve", btns) }, "Aprobar y enviar enlace"));
+    if (a.status === "new") btns.append(el("button", { class: "btn ghost", type: "button", onclick: () => decide(a, "decline", btns) }, "No por ahora"));
+    li.append(btns);
+  }
+  return li;
+}
+async function decide(a, decision, btns) {
+  btns.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  say("apps-msg", decision === "approve" ? "Enviando el enlace…" : "Guardando…");
+  const { error } = await sb.functions.invoke("solicitud-decidir", { body: { id: a.id, decision } });
+  const code = error?.context?.status;
+  if (!error) say("apps-msg", decision === "approve" ? `Listo. ${a.name} recibirá el enlace en ${a.email}.` : `Guardado. No se envió nada a ${a.name}.`);
+  else if (code === 409) say("apps-msg", "Esa solicitud ya estaba decidida.");
+  else if (code === 502) say("apps-msg", "El correo no salió, así que la solicitud no quedó aprobada. Intenta otra vez en un minuto.", true);
+  else say("apps-msg", "Algo falló. Intenta otra vez.", true);
+  await loadApps();
 }
 
 // ---------- render ----------

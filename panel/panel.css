@@ -154,3 +154,12 @@ textarea{resize:vertical}
 .linkbtn{background:none;border:0;padding:4px 0;color:var(--teal-d);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;align-self:center}
 .btn[disabled],.linkbtn[disabled]{opacity:.55;cursor:not-allowed}
 #login-msg.err,#recover-msg.err{color:#a3341f}
+
+/* v5: questionnaires */
+.apps summary{cursor:pointer}
+.apps>summary .h2{display:inline;margin-right:8px}
+.apps-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.app-item{background:var(--cream);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.app-item .who{font-size:17px;font-weight:600;margin:0}
+.app-item .ans{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#apps-msg.err{color:#a3341f}

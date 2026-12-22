@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=5">
+<link rel="stylesheet" href="panel.css?v=6">
 </head>
 <body>
 
@@ -73,6 +73,15 @@
       <button class="btn ghost" type="button" data-logout>Salir</button>
     </div>
   </header>
+
+  <!-- Questionnaires from the landing page -->
+  <details class="card apps" id="apps" hidden>
+    <summary><span class="h2">Solicitudes</span> <span class="chip" id="apps-count"></span></summary>
+    <p class="muted small">Personas que completaron el cuestionario. «Aprobar» les envía por correo el enlace para la llamada. «No por ahora» no envía nada.</p>
+    <p class="small" id="apps-msg" role="status"></p>
+    <ul id="apps-new" class="apps-list"></ul>
+    <details id="apps-old-wrap" hidden><summary class="small">Decididas (últimas 30)</summary><ul id="apps-old" class="apps-list"></ul></details>
+  </details>
 
   <div class="cols">
     <!-- Caller -->
@@ -187,6 +196,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=7"></script>
+<script type="module" src="panel.js?v=8"></script>
 </body>
 </html>
