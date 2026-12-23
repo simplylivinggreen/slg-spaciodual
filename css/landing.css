@@ -21,9 +21,13 @@ a{color:var(--teal-d)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%)}
 .hero-text{padding:48px 40px 56px max(32px,calc((100vw - 1120px)/2 + 32px));display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:24px;border-bottom:1px solid var(--gold)}
 .hero h1{font-size:clamp(36px,4.3vw,56px)}
-.hero h2{font-size:clamp(21px,2vw,26px);line-height:1.35}
+.hero h2{font:400 19px/1.6 var(--sans)}
 .hero-img{border-left:8px solid var(--gold);min-height:440px;background:#26413d url('../images/landing-lotus.jpg') center/cover no-repeat}
 
+.two h1{font-size:clamp(28px,3.4vw,38px)}
+.two h2.lead{font:400 17px/1.6 var(--sans);text-wrap:wrap}
+.two h2.lead span{display:block}
+.two h2.lead span+span{margin-top:12px}
 .two{display:grid;grid-template-columns:1fr 1fr;padding-top:64px;padding-bottom:64px}
 .two>div{display:flex;flex-direction:column;gap:16px}
 .two>div:first-child{padding-right:48px}
