@@ -44,7 +44,9 @@ a{color:var(--teal-d)}
 .work{padding-top:64px;padding-bottom:72px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
 .card{background:var(--sand);padding:26px 24px 34px;display:flex;flex-direction:column;gap:12px}
-.card h3{font-size:22px}
+.card h3,.card h1{font-size:22px}
+.card h2{font:700 17px/1.6 var(--sans)}
+.card h2+h3{font:400 17px/1.6 var(--sans);text-wrap:wrap}
 .card b{font-weight:700}
 .card.main{background:var(--teal);color:#fff}
 
