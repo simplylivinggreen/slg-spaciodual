@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=10">
+<link rel="stylesheet" href="panel.css?v=11">
 </head>
 <body>
 
@@ -67,7 +67,7 @@
     </div>
     <div class="top-right">
       <div class="card pill score" id="day-score-pill" hidden><span class="lbl">Perfiles de hoy</span><span class="big" id="day-score">--</span></div>
-      <div class="card pill"><span class="lbl">Hora</span><span class="big" id="clock">--</span></div>
+      <div class="card pill"><span class="lbl">Hora en P. R.</span><span class="big" id="clock">--</span></div>
       <div class="card pill accent"><span class="lbl" id="countdown-label">Próxima llamada en</span><span class="big tabnum" id="countdown">--</span></div>
       <a class="btn" id="join-btn" href="#" target="_blank" rel="noopener" hidden>Entrar a la llamada</a>
       <button class="btn ghost" type="button" data-logout>Salir</button>
@@ -191,7 +191,7 @@
           <label for="ip-name">Nombre</label>
           <input id="ip-name" required maxlength="80" placeholder="Nombre de la persona">
           <div class="row">
-            <span class="grow"><label for="ip-time">Hora</label><input id="ip-time" type="time" required></span>
+            <span class="grow"><label for="ip-time">Hora (Puerto Rico)</label><input id="ip-time" type="time" required></span>
             <span class="grow"><label for="ip-min">Duración (min)</label><input id="ip-min" type="number" min="15" max="480" step="15" value="60"></span>
           </div>
           <label for="ip-note">Nota (opcional)</label>
@@ -216,6 +216,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=12"></script>
+<script type="module" src="panel.js?v=13"></script>
 </body>
 </html>

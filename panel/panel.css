@@ -52,7 +52,7 @@ textarea{resize:vertical}
 .agenda li.now{background:#eaf1f0}
 .agenda li.cancelled{opacity:.6;text-decoration:line-through}
 .agenda button{all:unset;cursor:pointer;display:flex;gap:12px;width:100%}
-.agenda .t{width:64px;flex:none;font-weight:600;font-size:14px}
+.agenda .t{width:84px;flex:none;font-weight:600;font-size:14px}
 .bar{height:8px;background:#eee8de;border-radius:99px;overflow:hidden;margin:12px 0}
 .bar div{height:8px;background:var(--teal);width:0}
 .tasks{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}

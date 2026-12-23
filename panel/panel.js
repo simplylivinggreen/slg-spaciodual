@@ -13,7 +13,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 
-let day = startOfDay(new Date());
+// Everything on screen is Puerto Rico time, whatever clock this device uses (no daylight saving there: always UTC-4).
+const TZ = "America/Puerto_Rico", PR = "-04:00";
+let day = startOfDay(new Date()); // midnight in Puerto Rico
 let bookings = [];        // today's bookings (with caller)
 let nextBooking = null;   // next upcoming call (any day, 14 days ahead)
 let selected = null;      // booking shown in the caller card
@@ -45,19 +47,19 @@ function pickNext(rows) {
 }
 
 // ---------- helpers ----------
-function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
-function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-const fmtTime = (d) => d.toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
-const fmtDay = (d) => d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+function startOfDay(d) { return new Date(`${ymd(d)}T00:00:00${PR}`); }
+function addDays(d, n) { return new Date(d.getTime() + n * 864e5); }
+function ymd(d) { return new Date(d.getTime() - 4 * 36e5).toISOString().slice(0, 10); }
+const fmtTime = (d) => d.toLocaleTimeString("es", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
+const fmtDay = (d) => d.toLocaleDateString("es", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
 const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 function age(dob) {
   if (!dob) return null;
   const [y, m, d] = dob.split("-").map(Number);
-  const t = new Date();
-  let a = t.getFullYear() - y;
-  if (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d)) a--;
+  const [ty, tm, td] = ymd(new Date()).split("-").map(Number);
+  let a = ty - y;
+  if (tm < m || (tm === m && td < d)) a--;
   return a;
 }
 function socialHref(v, base) {
@@ -264,7 +266,7 @@ async function renderCaller() {
   const full = [c.first_name, c.last_name].filter(Boolean).join(" ") || selected.title || c.email || "Sin nombre";
   $("caller-name").textContent = full;
   const s = new Date(selected.start_at), e = new Date(selected.end_at);
-  $("caller-when").textContent = `${cap(s.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }))} · ${fmtTime(s)} – ${fmtTime(e)}`;
+  $("caller-when").textContent = `${cap(s.toLocaleDateString("es", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }))} · ${fmtTime(s)} – ${fmtTime(e)}`;
   $("caller-service").textContent = (selected.mode === "presencial" ? "Presencial" : "En línea") + " · " + (selected.service ? "Le interesa: " + selected.service : (selected.reason || "Sin detalle"));
   const cx = $("ip-cancel-booking");
   if (cx) cx.remove();
@@ -280,7 +282,7 @@ async function renderCaller() {
   $("photo-input").disabled = !selected.caller;
   $("f-first").textContent = c.first_name || "—";
   $("f-last").textContent = c.last_name || "—";
-  $("f-dob").textContent = c.birth_date ? new Date(c.birth_date + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  $("f-dob").textContent = c.birth_date ? new Date(c.birth_date + "T12:00:00" + PR).toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }) : "—";
   const a = age(c.birth_date); $("f-age").textContent = a !== null ? `${a} años` : "—";
   $("f-phone").replaceChildren(c.phone ? el("a", { href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, c.phone) : "—");
   $("f-email").replaceChildren(c.email ? el("a", { href: "mailto:" + c.email }, c.email) : "—");
@@ -344,10 +346,10 @@ function renderClients() {
       else chip(Date.now() - new Date(c.last_call) < 864e5 ? "Transcripción en camino" : "Sin transcripción", true);
       if (c.has_analysis) chip("Análisis ✨");
     }
-    if (c.next_call) chip("Próxima: " + new Date(c.next_call).toLocaleDateString("es", { day: "numeric", month: "short" }));
+    if (c.next_call) chip("Próxima: " + new Date(c.next_call).toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "short" }));
     if (!c.completed && c.missed) chip("No se realizó", true);
     if (!c.completed && !c.missed && !c.next_call) chip("Sin llamadas", true);
-    const calls = c.completed ? `${c.completed === 1 ? "1 llamada" : c.completed + " llamadas"} · última ${new Date(c.last_call).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" })}` : "Todavía sin llamada completada";
+    const calls = c.completed ? `${c.completed === 1 ? "1 llamada" : c.completed + " llamadas"} · última ${new Date(c.last_call).toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" })}` : "Todavía sin llamada completada";
     return el("li", {}, el("button", { type: "button", onclick: () => openCaller(c.caller_id) },
       el("span", { class: "who" }, c.name || c.email || "Sin nombre"),
       el("span", { class: "muted small wrap-any" }, [c.phone, c.email].filter(Boolean).join(" · ") || "Sin contacto"),
@@ -390,7 +392,7 @@ function callItem(c, trs, an, first) {
     loadCalls(); loadClients();
   };
   box.append(el("div", { class: "row space" },
-    el("strong", {}, `${cap(s.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }))} · ${fmtTime(s)}`),
+    el("strong", {}, `${cap(s.toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" }))} · ${fmtTime(s)}`),
     el("span", { class: "chip" + (c.held ? "" : " off") }, c.held ? (c.mode === "presencial" ? "Cita realizada" : "Realizada") : c.held === false ? "No se realizó" : "Por confirmar")));
   if (an) box.append(analysisBlock(c, an, first, msg));
   else if (trs.length) {
@@ -484,7 +486,7 @@ async function loadNotes() {
   const { data: ids } = await sb.from("bookings").select("id").eq("caller_id", selected.caller_id);
   const { data } = await sb.from("session_notes").select("body, created_at").in("booking_id", (ids || []).map((x) => x.id)).order("created_at", { ascending: false });
   if (!data?.length) { list.append(el("li", { class: "muted" }, "Todavía no hay notas.")); return; }
-  for (const n of data) list.append(el("li", {}, el("time", {}, new Date(n.created_at).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })), n.body));
+  for (const n of data) list.append(el("li", {}, el("time", {}, new Date(n.created_at).toLocaleString("es", { timeZone: TZ, dateStyle: "medium", timeStyle: "short", hour12: true })), n.body));
 }
 
 $("note-form").addEventListener("submit", async (e) => {
@@ -529,7 +531,7 @@ function renderTasks() {
     btn.addEventListener("click", async () => { if (t.started_at) await stopTimer(t); else await startTimer(t); renderTasks(); });
     if (t.done) btn.disabled = true;
     ul.append(el("li", { class: t.done ? "done" : "" },
-      el("label", {}, cb, el("span", {}, t.label, t.first_day && t.first_day < t.day ? el("small", { class: "from" }, "Pendiente desde el " + new Date(t.first_day + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short" })) : ""), el("span", { class: "m", "data-task": t.id }, `${mm(spent(t))} / ${t.minutes} min`)),
+      el("label", {}, cb, el("span", {}, t.label, t.first_day && t.first_day < t.day ? el("small", { class: "from" }, "Pendiente desde el " + new Date(t.first_day + "T12:00:00" + PR).toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "short" })) : ""), el("span", { class: "m", "data-task": t.id }, `${mm(spent(t))} / ${t.minutes} min`)),
       btn));
   }
   $("tasks-count").textContent = `${done} de ${tasks.length}`;
@@ -573,7 +575,7 @@ $("inperson-form").addEventListener("submit", async (e) => {
   const mins = Math.max(15, Math.min(480, parseInt($("ip-min").value, 10) || 60));
   if (!name || !time) return;
   const [h, m] = time.split(":").map(Number);
-  const start = new Date(day); start.setHours(h, m, 0, 0);
+  const start = new Date(day.getTime() + (h * 60 + m) * 60000);
   const end = new Date(start.getTime() + mins * 60000);
   $("ip-msg").textContent = "Guardando…";
   const { data, error } = await sb.from("bookings").insert({
@@ -589,7 +591,7 @@ $("prev-day").addEventListener("click", () => { day = addDays(day, -1); loadAll(
 $("next-day").addEventListener("click", () => { day = addDays(day, 1); loadAll(); });
 
 // ---------- caller profile: missions, photo, astral ----------
-const fmtClock = (t) => { const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return fmtTime(d); };
+const fmtClock = (t) => { return fmtTime(new Date(`2000-01-01T${t.slice(0, 5)}:00${PR}`)); };
 const QUESTS = [
   { k: "photo", ic: "📷", t: "Foto", q: "Tómale o sube una foto (con su permiso).", pts: 15, done: (c) => !!c.photo_url, kind: "photo" },
   { k: "last_name", ic: "🪪", t: "Apellidos", q: "«¿Cuáles son tus apellidos?»", pts: 10, kind: "text" },
@@ -894,7 +896,7 @@ function mdNodes(md) {
   }
   return out;
 }
-const fmtWhen = (t) => new Date(t).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
+const fmtWhen = (t) => new Date(t).toLocaleString("es", { timeZone: TZ, dateStyle: "medium", timeStyle: "short", hour12: true });
 async function loadBriefs() {
   const c = selected?.caller;
   $("prep-btn").disabled = !c;
