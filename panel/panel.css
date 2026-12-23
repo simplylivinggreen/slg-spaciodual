@@ -163,3 +163,9 @@ textarea{resize:vertical}
 .app-item .who{font-size:17px;font-weight:600;margin:0}
 .app-item .ans{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #apps-msg.err{color:#a3341f}
+
+/* social accounts */
+.chips{align-items:center}
+.social-edit{min-height:44px}
+.social-form{display:flex;flex-direction:column;gap:8px;width:100%}
+.social-form label{display:flex;flex-direction:column;gap:4px}

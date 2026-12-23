@@ -255,13 +255,7 @@ async function renderCaller() {
   renderQuests();
   loadBriefs();
   $("f-reason").textContent = selected.reason ? `"${selected.reason}"` : "No escribió nada.";
-  const soc = $("f-social"); soc.replaceChildren();
-  const ig = socialHref(c.instagram, "https://instagram.com/"), fb = socialHref(c.facebook, "https://facebook.com/");
-  if (ig) soc.append(el("a", { class: "btn ghost", href: ig, target: "_blank", rel: "noopener noreferrer" }, "Instagram"));
-  if (fb) soc.append(el("a", { class: "btn ghost", href: fb, target: "_blank", rel: "noopener noreferrer" }, "Facebook"));
-  if (c.instagram && !ig) soc.append(el("span", { class: "small" }, "Instagram: " + c.instagram));
-  if (c.facebook && !fb) soc.append(el("span", { class: "small" }, "Facebook: " + c.facebook));
-  if (!c.instagram && !c.facebook) soc.append(el("span", { class: "muted small" }, "No compartió redes."));
+  renderSocial();
   $("f-consent").textContent = selected.caller
     ? `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`
     : "Cita añadida a mano en el panel (sin formulario).";
@@ -474,6 +468,7 @@ async function saveCaller(patch, questKey) {
   if (nextBooking?.caller_id === c.id) nextBooking.caller = Object.assign(nextBooking.caller || {}, data);
   Object.assign(c, data);
   openQuest = null;
+  if (editingSocial && questKey === "social") { editingSocial = null; $("f-social").replaceChildren(); }
   await renderCaller(); renderAgenda(); renderDayScore();
   const li = document.querySelector(`[data-quest="${questKey}"]`);
   if (li) { li.classList.remove("won"); void li.offsetWidth; li.classList.add("won"); }
@@ -502,6 +497,62 @@ function renderAstro(c) {
   box.append(cell("☽ Luna", ch.moon.sign, ch.moon.note || (ch.moon.sure && !(c.birth_time && c.birth_tz) ? "segura para ese día" : "")));
   if (ch.rising) box.append(cell("↑ Ascendente", ch.rising.sign, ch.rising.note));
   else box.append(cell("↑ Ascendente", "—", c.birth_time_unknown ? "Sin hora no se puede" : !c.birth_time ? "Falta la hora" : "Falta confirmar el lugar", true));
+}
+
+// ---------- social accounts: always visible, easy to correct ----------
+let editingSocial = null; // caller id whose accounts are being corrected
+function renderSocial() {
+  const c = selected?.caller, soc = $("f-social");
+  if (editingSocial && editingSocial !== c?.id) editingSocial = null;
+  if (editingSocial && soc.querySelector("form")) return; // the minute refresh must not erase what is being typed
+  soc.replaceChildren();
+  if (editingSocial) { soc.append(socialForm(c, true)); return; }
+  for (const [name, v, base] of [["Instagram", c?.instagram, "https://instagram.com/"], ["Facebook", c?.facebook, "https://facebook.com/"]]) {
+    if (!v) continue;
+    const href = socialHref(v, base), label = /^https?:/i.test(v) ? name : `${name}: ${v}`;
+    soc.append(href ? el("a", { class: "btn ghost wrap-any", href, target: "_blank", rel: "noopener noreferrer" }, label) : el("span", { class: "small wrap-any" }, label));
+  }
+  const any = !!(c?.instagram || c?.facebook);
+  if (!any) soc.append(el("span", { class: "muted small" }, "No compartió redes."));
+  if (c) soc.append(el("button", { class: "linkbtn social-edit", type: "button", onclick: () => { editingSocial = c.id; renderSocial(); } }, any ? "Corregir redes" : "Añadir redes"));
+}
+// Handle, link or name -> what we store. Throws a message for Patria when it can't be right.
+function cleanSocial(v, net) {
+  const s = v.replace(/[<>"'`]/g, "").trim();
+  if (!s) return null;
+  const isUrl = /^https?:\/\//i.test(s) || /^(www\.|m\.)?(instagram|facebook|fb)\.com\//i.test(s);
+  if (net === "Instagram") {
+    const m = s.match(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([\w.]+)/i);
+    if (m) return "@" + m[1];
+    const h = s.replace(/^@/, "");
+    if (isUrl || !/^[\w.]{1,30}$/.test(h)) throw new Error("Revisa el Instagram: solo letras, números, puntos y guiones bajos.");
+    return "@" + h;
+  }
+  if (isUrl) {
+    if (!/^(?:https?:\/\/)?(?:[\w-]+\.)?(facebook|fb)\.com\//i.test(s)) throw new Error("Ese enlace no es de Facebook.");
+    return /^https?:/i.test(s) ? s : "https://" + s;
+  }
+  return /\s/.test(s) ? s : "@" + s.replace(/^@/, "");
+}
+function socialForm(c, inPlace) {
+  const field = (net, value, hint) => el("input", { type: "text", maxlength: "200", placeholder: hint, value: value || "", "aria-label": net, autocapitalize: "none", autocorrect: "off", spellcheck: "false" });
+  const ig = field("Instagram", c.instagram, "Instagram (@usuario)"), fb = field("Facebook", c.facebook, "Facebook (nombre o enlace)");
+  const msg = el("span", { class: "muted small", role: "status" });
+  const btn = el("button", { class: "btn", type: "submit" }, "Guardar");
+  const row = el("div", { class: "row" }, btn);
+  if (inPlace) row.append(el("button", { class: "btn ghost", type: "button", onclick: () => { editingSocial = null; $("f-social").replaceChildren(); renderSocial(); } }, "Cancelar"));
+  const f = el("form", { class: "social-form" }, el("label", { class: "small" }, "Instagram", ig), el("label", { class: "small" }, "Facebook", fb), row, msg);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let patch;
+    try { patch = { instagram: cleanSocial(ig.value, "Instagram"), facebook: cleanSocial(fb.value, "Facebook") }; } catch (err) { msg.textContent = err.message; return; }
+    if (!inPlace && !patch.instagram && !patch.facebook) { msg.textContent = "Escribe al menos una."; return; }
+    if (selected?.caller?.id !== c.id) return;
+    btn.disabled = true; msg.textContent = "Guardando…";
+    if (!(await saveCaller(patch, "social"))) { btn.disabled = false; msg.textContent = "No se guardó. Intenta otra vez."; }
+  });
+  setTimeout(() => ig.focus(), 0);
+  return f;
 }
 
 let openQuest = null;
@@ -584,13 +635,7 @@ function questForm(qd, c) {
     f.append(el("div", { class: "row" }, i, el("button", { class: "btn", type: "submit" }, "Buscar")), list);
     if (c.birth_place && c.birth_lat == null) setTimeout(search, 0);
   } else if (qd.kind === "social") {
-    const ig = input({ type: "text", maxlength: "100", placeholder: "Instagram (@usuario)", value: c.instagram || "", "aria-label": "Instagram" });
-    const fb = el("input", { type: "text", maxlength: "100", placeholder: "Facebook (nombre o enlace)", value: c.facebook || "", "aria-label": "Facebook" });
-    f.addEventListener("submit", (e) => {
-      if (!ig.value.trim() && !fb.value.trim()) { e.preventDefault(); msg.textContent = "Escribe al menos una."; return; }
-      save(() => ({ instagram: ig.value.trim() || null, facebook: fb.value.trim() || null }))(e);
-    });
-    f.append(ig, fb, el("div", { class: "row" }, el("button", { class: "btn", type: "submit" }, "Guardar")));
+    return socialForm(c, false);
   }
   f.append(msg);
   return f;
