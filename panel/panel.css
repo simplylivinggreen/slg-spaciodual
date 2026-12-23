@@ -156,7 +156,16 @@ textarea{resize:vertical}
 .q-results li.none{padding:8px 10px;font-size:13px;color:var(--muted)}
 .linkbtn{background:none;border:0;padding:4px 0;color:var(--teal-d);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;align-self:center}
 .btn[disabled],.linkbtn[disabled]{opacity:.55;cursor:not-allowed}
-#login-msg.err,#recover-msg.err{color:#a3341f}
+#login-msg.err,#recover-msg.err,#mfa-msg.err{color:#a3341f}
+.mfa-setup{display:flex;flex-direction:column;gap:10px}
+.mfa-setup[hidden]{display:none}
+.mfa-setup h2{font-size:18px;margin:0}
+.mfa-setup ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px}
+.mfa-setup img{display:block;margin:10px auto;background:#fff}
+.mfa-setup .linkbtn{display:inline-flex;align-items:center;min-height:44px}
+.mfa-setup summary{cursor:pointer;color:var(--teal-d);text-decoration:underline;font-size:14px;min-height:44px;display:flex;align-items:center}
+.mfa-setup code{display:block;font-size:15px;letter-spacing:1px;overflow-wrap:anywhere;user-select:all}
+#mfa-code{font-size:22px;letter-spacing:6px;text-align:center}
 
 /* v5: questionnaires */
 .apps summary{cursor:pointer}

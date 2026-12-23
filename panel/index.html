@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=11">
+<link rel="stylesheet" href="panel.css?v=12">
 </head>
 <body>
 
@@ -25,6 +25,36 @@
       <button class="linkbtn" type="button" id="forgot-btn">¿Olvidaste tu contraseña?</button>
     </form>
     <p id="login-msg" class="muted" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<!-- Second step: 6-digit code from the phone (first time: setup) -->
+<main id="mfa" class="login" hidden>
+  <div class="card login-card">
+    <h1 class="brand">SpacioDual</h1>
+    <div id="mfa-setup" class="mfa-setup" hidden>
+      <h2>Protege tu cuenta con un código</h2>
+      <p class="muted">Se prepara una sola vez. Después, para entrar vas a usar tu contraseña y un código de 6 números de tu teléfono.</p>
+      <ol>
+        <li>Ten en tu teléfono una app de códigos, como Google Authenticator.</li>
+        <li>En esa app, toca + y escanea este cuadro:
+          <img id="mfa-qr" alt="Código QR para tu app de códigos" width="190" height="190">
+          <a id="mfa-open" class="linkbtn" href="#">¿Estás en el teléfono? Abre tu app de códigos</a>
+          <details><summary>No puedo escanear</summary><p class="muted">Escribe esta clave en la app. No la compartas con nadie.</p><code id="mfa-key"></code></details>
+        </li>
+        <li>Escribe aquí el código que te muestra la app.</li>
+      </ol>
+    </div>
+    <p id="mfa-ask" class="muted" hidden>Abre la app de códigos de tu teléfono y escribe los 6 números de SpacioDual.</p>
+    <form id="mfa-form">
+      <label for="mfa-code">Código de 6 números</label>
+      <input id="mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <p id="mfa-msg" class="muted" role="status" aria-live="polite"></p>
+    <button class="linkbtn" type="button" id="mfa-retry" hidden>Intentar de nuevo</button>
+    <p class="muted" id="mfa-lost" hidden>¿Perdiste o cambiaste el teléfono? Avísale a Sorofe.</p>
+    <button class="linkbtn" type="button" data-logout>Salir</button>
   </div>
 </main>
 
@@ -216,6 +246,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=13"></script>
+<script type="module" src="panel.js?v=14"></script>
 </body>
 </html>

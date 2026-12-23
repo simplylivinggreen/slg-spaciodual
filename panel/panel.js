@@ -78,16 +78,58 @@ function el(tag, props = {}, ...kids) {
 }
 
 // ---------- auth ----------
+const only = (id) => ["login", "mfa", "recover", "pending", "app"].forEach((s) => show(s, s === id));
 async function boot() {
-  if (recovering) { show("login", false); show("pending", false); show("app", false); show("recover", true); return; }
-  show("recover", false);
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { show("login", true); show("app", false); show("pending", false); return; }
+  if (!session) { mfa = null; only(recovering ? "recover" : "login"); return; }
+  if (!(await secondStep())) return; // the code screen is up
+  if (recovering) { only("recover"); return; }
   const { data: staff } = await sb.from("staff").select("name").eq("user_id", session.user.id).maybeSingle();
-  if (!staff) { show("login", false); show("pending", true); show("app", false); return; }
-  show("login", false); show("pending", false); show("app", true);
+  if (!staff) { only("pending"); return; }
+  only("app");
   await loadAll();
 }
+
+// Second step. The database also refuses client data to any session without the code, so this screen can't be skipped.
+let mfa = null, mfaBusy = null; // { factorId, setup }
+function secondStep() { return mfaBusy ||= checkStep().finally(() => { mfaBusy = null; }); }
+async function checkStep() {
+  const { data: level } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (level?.currentLevel === "aal2") { mfa = null; return true; }
+  if (mfa) { only("mfa"); return false; } // already on screen: keep the same QR
+  const fail = (error) => {
+    say("mfa-msg", authMsg(error), true);
+    show("mfa-setup", false); show("mfa-ask", false); show("mfa-form", false); show("mfa-lost", false); show("mfa-retry", true); only("mfa");
+    return false;
+  };
+  const { data: f, error } = await sb.auth.mfa.listFactors();
+  if (error) return fail(error);
+  if (f.totp.length) mfa = { factorId: f.totp[0].id, setup: false };
+  else {
+    for (const old of f.all.filter((x) => x.status !== "verified")) await sb.auth.mfa.unenroll({ factorId: old.id }); // a setup that was never finished
+    const { data: n, error: e2 } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Panel SpacioDual", issuer: "SpacioDual" });
+    if (e2) return fail(e2);
+    mfa = { factorId: n.id, setup: true };
+    $("mfa-qr").src = "data:image/svg+xml," + encodeURIComponent(n.totp.qr_code.replace(/^data:[^,]*,/, "")); $("mfa-open").href = n.totp.uri; $("mfa-key").textContent = n.totp.secret;
+  }
+  show("mfa-setup", mfa.setup); show("mfa-ask", !mfa.setup); show("mfa-lost", !mfa.setup); show("mfa-form", true); show("mfa-retry", false);
+  $("mfa-code").value = ""; say("mfa-msg", ""); only("mfa");
+  if (!mfa.setup) $("mfa-code").focus();
+  return false;
+}
+$("mfa-retry").addEventListener("click", () => boot());
+$("mfa-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = $("mfa-code").value.replace(/\D/g, "");
+  if (code.length !== 6) { say("mfa-msg", "El código tiene 6 números.", true); return; }
+  if (!mfa) return;
+  const btn = $("mfa-form").querySelector("button"); btn.disabled = true; say("mfa-msg", "Revisando…");
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: mfa.factorId, code });
+  btn.disabled = false;
+  if (error) { $("mfa-code").value = ""; $("mfa-code").focus(); say("mfa-msg", authMsg(error), true); return; }
+  $("mfa-qr").removeAttribute("src"); $("mfa-open").href = "#"; $("mfa-key").textContent = ""; $("mfa-code").value = ""; say("mfa-msg", "");
+  mfa = null; boot();
+});
 
 // Plain-Spanish messages for what Supabase answers.
 function authMsg(error) {
@@ -98,6 +140,8 @@ function authMsg(error) {
   if (/security purposes|after \d+ seconds/i.test(m)) return "Ya te enviamos un correo hace un momento. Espera un minuto y revisa tu bandeja (y spam) antes de pedir otro.";
   if (code === "over_email_send_rate_limit" || /rate limit/i.test(m)) return "Se alcanzó el límite de correos por hora. Prueba de nuevo en una hora (un solo toque). Mientras tanto, si recuerdas tu contraseña, entra con ella.";
   if (code === "weak_password" || /weak|at least/i.test(m)) return "Esa contraseña es muy débil. Usa al menos 8 caracteres, mezclando letras y números.";
+  if (code === "mfa_verification_failed" || code === "mfa_challenge_expired") return "Ese código no es correcto o ya cambió. Escribe el que ves ahora en la app. Si sigue fallando, revisa que la hora de tu teléfono esté en automático.";
+  if (code === "over_request_rate_limit") return "Demasiados intentos. Espera unos minutos y prueba otra vez.";
   if (code === "same_password") return "Esa es tu contraseña actual. Escribe una distinta.";
   if (/fetch|network/i.test(m)) return "No hay conexión. Revisa el internet e intenta de nuevo.";
   return "Algo falló. Intenta de nuevo en un minuto. Si sigue pasando, avísale a Sorofe.";
