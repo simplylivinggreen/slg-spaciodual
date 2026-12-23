@@ -179,3 +179,28 @@ textarea{resize:vertical}
 .tr-text{max-height:420px;overflow-y:auto;margin-bottom:10px;padding-right:6px}
 .tr-text p{margin:0 0 12px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .tr-who{display:block;font-size:12px;color:var(--muted)}
+
+/* clients, calls and analysis */
+.focus-bar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;background:#eaf1f0;border-radius:10px;padding:8px 14px;margin-bottom:16px;font-size:14px}
+.focus-bar .linkbtn{min-height:36px;font-weight:600}
+.remind{margin:0;background:#eaf1f0;color:#2b4f4c;border-radius:10px;padding:10px 14px}
+.remind.no{background:#f7e9e5;color:#8a2f1d}
+.clients-bar{margin:14px 0}
+.clients-bar input{flex:1 1 220px;width:auto;min-width:0}
+.tabs{display:inline-flex;flex-wrap:wrap;background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:none;border-radius:8px;min-height:38px;padding:0 14px;font:600 14px Inter,sans-serif;color:var(--soft);cursor:pointer}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--teal-d);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.clients-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.clients-list button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;width:100%;height:100%;background:var(--cream);border:1px solid transparent;border-radius:12px;padding:14px 16px}
+.clients-list button:hover,.clients-list button:focus-visible{border-color:var(--teal)}
+.clients-list .who{font-size:16px;font-weight:600}
+.clients-list .chips{margin-top:6px}
+.chip.off{background:#eee8de;color:var(--muted)}
+.call{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.call>p{margin:0}
+.call>p:empty{display:none}
+.call>.btn,.call>.linkbtn{align-self:flex-start}
+.call .ask p{margin:0 0 4px}
+.an .an-foot{margin:10px 0 6px}
+.an .tiny{padding-bottom:12px}
+@media (max-width:480px){.tabs{display:flex;flex-wrap:nowrap;width:100%}.tabs button{flex:1;padding:0 6px;font-size:13px}.clients-bar input{flex:1 1 100%}}

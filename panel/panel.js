@@ -18,7 +18,31 @@ let bookings = [];        // today's bookings (with caller)
 let nextBooking = null;   // next upcoming call (any day, 14 days ahead)
 let selected = null;      // booking shown in the caller card
 let tasks = [];
-let pinned = false;       // caller opened from search: keep it on screen across refreshes
+let pinned = false;       // person opened by hand (search, clients, agenda): keep it on screen across refreshes
+let stopMic = () => {};
+const drafts = new Map(); // unsaved note per booking, so a note never ends up on another person
+
+// The only way to change who is on screen.
+function choose(bk, pin) {
+  if (selected?.id !== bk?.id) {
+    stopMic();
+    if (selected) drafts.set(selected.id, $("note").value);
+    $("note").value = (bk && drafts.get(bk.id)) || "";
+    $("note-msg").textContent = "";
+    openQuest = null; editingSocial = null;
+  }
+  selected = bk; pinned = pin;
+}
+// Something half written: don't move to the next call yet.
+const busy = () => !!$("note").value.trim() || $("mic-btn").classList.contains("on") || !!openQuest || !!editingSocial;
+const overMs = (b) => Date.now() - new Date(b.end_at).getTime();
+// The call to show: the one going on or the next one. Finished calls leave as soon as we know they ended,
+// or 30 minutes after their time if a call runs long.
+function pickNext(rows) {
+  const open = rows.filter((b) => b.held !== false && !b.call_ended_at && !(b.held && overMs(b) > 0));
+  const [a, b] = open;
+  return (a && b && overMs(a) > 0 && new Date(b.start_at) - Date.now() < 5 * 60000 ? b : a) || null;
+}
 
 // ---------- helpers ----------
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
@@ -142,17 +166,20 @@ async function loadAll() {
   const from = day.toISOString(), to = addDays(day, 1).toISOString();
   const [b, n, t] = await Promise.all([
     sb.from("bookings").select("*, caller:callers(*)").gte("start_at", from).lt("start_at", to).neq("status", "rescheduled").order("start_at"),
-    sb.from("bookings").select("*, caller:callers(*)").eq("status", "accepted").gt("end_at", new Date().toISOString())
-      .lt("start_at", addDays(new Date(), 14).toISOString()).order("start_at").limit(1),
+    sb.from("bookings").select("*, caller:callers(*)").eq("status", "accepted").gt("end_at", new Date(Date.now() - 30 * 60000).toISOString())
+      .lt("start_at", addDays(new Date(), 14).toISOString()).order("start_at").limit(20),
     sb.from("day_tasks").select("*").eq("day", ymd(day)).order("created_at"),
   ]);
   bookings = b.data || [];
-  nextBooking = (n.data || [])[0] || null;
+  if (n.error && b.error) return; // no connection: keep what is on screen
+  nextBooking = pickNext(n.data || []);
   tasks = t.data || [];
-  if (!pinned && (!selected || !bookings.find((x) => x.id === selected.id))) {
-    selected = bookings.find((x) => nextBooking && x.id === nextBooking.id) || bookings.find((x) => x.status === "accepted") || nextBooking;
-  }
+  const fresh = selected && [...(n.data || []), ...bookings].find((x) => x.id === selected.id);
+  if (fresh) selected = fresh;
+  if (pinned && selected?.id === nextBooking?.id) pinned = false;
+  if (!pinned && selected?.id !== nextBooking?.id && !(selected && busy())) choose(nextBooking, false);
   renderAgenda(); renderCaller(); renderTasks(); renderDayScore(); tick();
+  loadClients();
   loadApps();
 }
 
@@ -212,7 +239,7 @@ function renderAgenda() {
     const c = bk.caller || {};
     const who = [c.first_name, c.last_name].filter(Boolean).join(" ") || bk.title || c.email || "Sin nombre";
     const li = el("li", { class: (selected && selected.id === bk.id ? "now " : "") + (bk.status === "cancelled" ? "cancelled" : "") });
-    li.append(el("button", { type: "button", onclick: () => { selected = bk; pinned = false; openQuest = null; renderAgenda(); renderCaller(); } },
+    li.append(el("button", { type: "button", onclick: () => { choose(bk, bk.id !== nextBooking?.id); renderAgenda(); renderCaller(); } },
       el("span", { class: "t" }, fmtTime(new Date(bk.start_at))),
       dot(bk.caller),
       el("span", { class: "stack" },
@@ -223,7 +250,8 @@ function renderAgenda() {
 }
 
 async function renderCaller() {
-  show("caller-empty", !selected); show("caller", !!selected);
+  show("caller-empty", !selected); show("caller", !!selected); show("session", !!selected);
+  renderFocus();
   if (!selected) return;
   const c = selected.caller || {};
   const full = [c.first_name, c.last_name].filter(Boolean).join(" ") || selected.title || c.email || "Sin nombre";
@@ -259,42 +287,164 @@ async function renderCaller() {
   $("f-consent").textContent = selected.caller
     ? `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`
     : "Cita añadida a mano en el panel (sin formulario).";
-  await Promise.all([loadNotes(), loadTranscripts()]);
+  await Promise.all([loadNotes(), loadCalls()]);
 }
 
-// ---------- call transcripts: listed per call, the text loads only when opened ----------
-let shownTranscripts = null; // what is on screen, so the minute refresh doesn't close an open transcript
-async function loadTranscripts() {
-  const box = $("transcripts"), callerId = selected?.caller_id || null;
-  const line = (t) => el("p", { class: "muted small" }, t);
-  if (shownTranscripts?.split("|")[0] !== String(callerId)) { shownTranscripts = null; box.replaceChildren(); }
-  if (!callerId) { shownTranscripts = null; box.replaceChildren(line("Todavía no hay transcripciones.")); return; }
-  const { data: calls, error: e1 } = await sb.from("bookings").select("id, start_at").eq("caller_id", callerId);
-  const { data, error: e2 } = e1 ? {} : await sb.from("call_transcripts").select("id, booking_id, created_at").in("booking_id", (calls || []).map((x) => x.id)).is("archived_at", null).order("created_at", { ascending: false });
-  if ((selected?.caller_id || null) !== callerId) return; // switched person while loading
-  if (e1 || e2) { if (!shownTranscripts) box.replaceChildren(line("No se pudieron cargar las transcripciones.")); return; }
-  const key = [callerId, ...(data || []).map((t) => t.id)].join("|");
-  if (key === shownTranscripts) return;
-  shownTranscripts = key;
-  if (!data?.length) { box.replaceChildren(line("Todavía no hay transcripciones.")); return; }
-  box.replaceChildren(...data.map((t) => {
-    const at = calls.find((x) => x.id === t.booking_id)?.start_at || t.created_at;
-    const body = el("div", { class: "tr-body" });
-    const d = el("details", { class: "tr" }, el("summary", {}, "Llamada del " + new Date(at).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })), body);
-    d.addEventListener("toggle", () => { if (d.open && !body.childNodes.length) openTranscript(t.id, body); });
-    return d;
+// ---------- who is on screen, and the way back to the next call ----------
+function renderFocus() {
+  const isNext = !!selected && selected.id === nextBooking?.id;
+  show("focus-bar", !!selected && !isNext);
+  if (selected && !isNext) {
+    $("focus-text").textContent = pinned ? "Ficha abierta por ti." : "Esta llamada terminó. Guarda tu nota y sigue con la próxima.";
+    $("focus-back").textContent = nextBooking ? "Ir a la próxima llamada" : "Cerrar ficha";
+  }
+  const c = selected?.caller, live = isNext && selected.mode === "online" && !!c;
+  show("tr-remind", live);
+  if (live) {
+    $("tr-remind").classList.toggle("no", !c.consent_transcript);
+    $("tr-remind").textContent = c.consent_transcript
+      ? "✓ Aceptó la transcripción. Entra primero a cal.com con tu cuenta y, al empezar la llamada, toca «Transcribir» (o «Transcribe»)."
+      : "✗ No aceptó la transcripción. No la actives en esta llamada.";
+  }
+}
+$("focus-back").addEventListener("click", () => { choose(nextBooking, false); renderAgenda(); renderCaller(); });
+
+// ---------- clients: everyone, with who already had a call ----------
+let clients = [], clientsTab = "done", clientsMax = 12, clientsKey = "";
+async function loadClients() {
+  const { data, error } = await sb.rpc("list_clients");
+  if (error) { if (!clients.length) $("clients-list").replaceChildren(el("li", { class: "muted small" }, "No se pudo cargar la lista. Recarga la página.")); return; }
+  const key = JSON.stringify(data);
+  if (key === clientsKey) return;
+  clientsKey = key; clients = data || []; renderClients();
+}
+const plain = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const digits = (t) => String(t || "").replace(/\D/g, "");
+function renderClients() {
+  const done = clients.filter((c) => c.completed > 0);
+  $("clients-count").textContent = done.length === 1 ? "1 completó llamada" : `${done.length} completaron llamada`;
+  document.querySelectorAll("#clients [data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === clientsTab)));
+  const q = $("clients-filter").value.trim(), words = plain(q).split(/\s+/).filter(Boolean), num = digits(q).replace(/^1(\d{10})$/, "$1");
+  const rows = (clientsTab === "done" ? done : clients).filter((c) => !q
+    || words.every((w) => plain([c.name, c.email, c.phone].join(" ")).includes(w)) || (num.length >= 4 && digits(c.phone).includes(num)));
+  const ul = $("clients-list");
+  ul.replaceChildren(...rows.slice(0, clientsMax).map((c) => {
+    const chips = el("span", { class: "chips" });
+    const chip = (t, off) => chips.append(el("span", { class: "chip" + (off ? " off" : "") }, t));
+    if (c.completed) {
+      if (c.has_transcript) chip("Transcripción ✓");
+      else if (!c.transcript_ok) chip("No aceptó transcripción", true);
+      else chip(Date.now() - new Date(c.last_call) < 864e5 ? "Transcripción en camino" : "Sin transcripción", true);
+      if (c.has_analysis) chip("Análisis ✨");
+    }
+    if (c.next_call) chip("Próxima: " + new Date(c.next_call).toLocaleDateString("es", { day: "numeric", month: "short" }));
+    if (!c.completed && c.missed) chip("No se realizó", true);
+    if (!c.completed && !c.missed && !c.next_call) chip("Sin llamadas", true);
+    const calls = c.completed ? `${c.completed === 1 ? "1 llamada" : c.completed + " llamadas"} · última ${new Date(c.last_call).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" })}` : "Todavía sin llamada completada";
+    return el("li", {}, el("button", { type: "button", onclick: () => openCaller(c.caller_id) },
+      el("span", { class: "who" }, c.name || c.email || "Sin nombre"),
+      el("span", { class: "muted small wrap-any" }, [c.phone, c.email].filter(Boolean).join(" · ") || "Sin contacto"),
+      el("span", { class: "small" }, calls), chips));
   }));
+  if (!rows.length) ul.append(el("li", { class: "muted small" }, q ? "Nadie coincide con ese filtro." : "Aquí aparecerán las personas cuando termine su llamada."));
+  show("clients-more", rows.length > clientsMax);
+}
+document.querySelectorAll("#clients [data-tab]").forEach((b) => b.addEventListener("click", () => { clientsTab = b.dataset.tab; clientsMax = 12; renderClients(); }));
+$("clients-filter").addEventListener("input", () => { clientsMax = 12; renderClients(); });
+$("clients-more").addEventListener("click", () => { clientsMax += 24; renderClients(); });
+
+// ---------- this person's calls: status, AI analysis and transcript (its text loads only when opened) ----------
+let shownCalls = null; // what is on screen, so the minute refresh doesn't close what is open
+async function loadCalls() {
+  const box = $("calls"), callerId = selected?.caller_id || null;
+  const line = (t) => el("p", { class: "muted small" }, t);
+  if (shownCalls?.split("|")[0] !== String(callerId)) { shownCalls = null; box.replaceChildren(); }
+  if (!callerId) { box.replaceChildren(line("Todavía no hay llamadas.")); return; }
+  const [b, a] = await Promise.all([
+    sb.from("bookings").select("id, start_at, end_at, call_started_at, call_ended_at, held, mode, ai_transcript_ok").eq("caller_id", callerId).eq("status", "accepted").order("start_at", { ascending: false }),
+    sb.from("call_analyses").select("id, booking_id, content, created_at").eq("caller_id", callerId).is("archived_at", null),
+  ]);
+  const t = b.error ? b : await sb.from("call_transcripts").select("id, booking_id").in("booking_id", b.data.map((x) => x.id)).is("archived_at", null).order("created_at");
+  if ((selected?.caller_id || null) !== callerId) return; // switched person while loading
+  if (b.error || a.error || t.error) { if (!shownCalls) box.replaceChildren(line("No se pudieron cargar las llamadas.")); return; }
+  const calls = b.data.filter((x) => x.held !== null || x.call_ended_at || overMs(x) > 0);
+  const key = [callerId, JSON.stringify([calls, t.data, a.data.map((x) => x.id), !!selected.caller?.consent_transcript])].join("|");
+  if (key === shownCalls) return;
+  shownCalls = key;
+  if (!calls.length) { box.replaceChildren(line("Todavía no hay llamadas anteriores.")); return; }
+  box.replaceChildren(...calls.map((c, i) => callItem(c, t.data.filter((x) => x.booking_id === c.id), a.data.find((x) => x.booking_id === c.id), i === 0)));
+}
+function callItem(c, trs, an, first) {
+  const s = new Date(c.call_started_at || c.start_at), consent = !!selected.caller?.consent_transcript;
+  const box = el("div", { class: "call" }), msg = el("p", { class: "muted small", role: "status" });
+  const setHeld = async (held) => {
+    const { error } = await sb.from("bookings").update({ held }).eq("id", c.id);
+    if (error) { msg.textContent = "No se guardó. Intenta otra vez."; return; }
+    loadCalls(); loadClients();
+  };
+  box.append(el("div", { class: "row space" },
+    el("strong", {}, `${cap(s.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" }))} · ${fmtTime(s)}`),
+    el("span", { class: "chip" + (c.held ? "" : " off") }, c.held ? (c.mode === "presencial" ? "Cita realizada" : "Realizada") : c.held === false ? "No se realizó" : "Por confirmar")));
+  if (an) box.append(analysisBlock(c, an, first, msg));
+  else if (trs.length) {
+    const run = el("button", { class: "btn small-btn", type: "button", onclick: () => analyse(c.id, box, msg) }, "Analizar la llamada ✨");
+    if (consent && c.ai_transcript_ok) box.append(run);
+    else if (consent) {
+      const ask = el("div", { class: "ask" });
+      const start = () => ask.replaceChildren(el("p", { class: "small" }, "Esta persona aceptó la transcripción, pero no que la IA la lea."), el("button", { class: "linkbtn", type: "button", onclick: confirm }, "Me dio su permiso"));
+      const confirm = () => ask.replaceChildren(el("p", { class: "small" }, "¿Te dijo que sí a que Claude, una IA, lea la transcripción y te prepare un análisis privado?"),
+        el("div", { class: "row" }, el("button", { class: "btn small-btn", type: "button", onclick: async () => {
+          const { error } = await sb.from("bookings").update({ ai_transcript_ok: true }).eq("id", c.id);
+          if (error) { msg.textContent = "No se guardó. Intenta otra vez."; return; }
+          c.ai_transcript_ok = true; ask.remove(); analyse(c.id, box, msg);
+        } }, "Sí, me dio permiso"), el("button", { class: "btn ghost small-btn", type: "button", onclick: start }, "Cancelar")));
+      start(); box.append(ask);
+    }
+  }
+  for (const [i, t] of trs.entries()) {
+    const body = el("div", { class: "tr-body" });
+    const d = el("details", { class: "tr" }, el("summary", {}, trs.length > 1 ? `Transcripción, parte ${i + 1}` : "Transcripción"), body);
+    d.addEventListener("toggle", () => { if (d.open && !body.childNodes.length) openTranscript(t.id, body); });
+    box.append(d);
+  }
+  if (!trs.length && c.held && c.mode === "online") box.append(el("p", { class: "muted small" }, !consent ? "No aceptó la transcripción."
+    : Date.now() - new Date(c.call_ended_at || c.end_at) < 864e5 ? "La transcripción aparecerá aquí cuando Cal.com la envíe." : "No hay transcripción de esta llamada."));
+  box.append(msg, el("button", { class: "linkbtn small", type: "button", onclick: () => setHeld(!c.held) }, c.held ? "Marcar como no realizada" : "Marcar como realizada"));
+  return box;
+}
+const copyBtn = (label, text) => { const b = el("button", { class: "btn ghost small-btn", type: "button", onclick: async () => {
+  try { await navigator.clipboard.writeText(text()); b.textContent = "Copiado ✓"; } catch { b.textContent = "No se pudo copiar"; }
+  setTimeout(() => { b.textContent = label; }, 2000);
+} }, label); return b; };
+function analysisBlock(c, an, open, msg) {
+  const d = el("details", { class: "tr an" }, el("summary", {}, "Análisis de la llamada ✨"),
+    el("div", { class: "prep-body" }, ...mdNodes(an.content)),
+    el("div", { class: "row an-foot" }, copyBtn("Copiar análisis", () => an.content.replace(/\*\*/g, "")),
+      el("button", { class: "linkbtn", type: "button", onclick: () => analyse(c.id, d.closest(".call"), msg) }, "Hacer de nuevo")),
+    el("p", { class: "tiny" }, `Hecho por la IA con la transcripción, ${fmtWhen(an.created_at)}. Son sugerencias: puede equivocarse.`));
+  d.open = open;
+  return d;
+}
+const analysing = new Set();
+async function analyse(id, box, msg) {
+  if (analysing.has(id)) return;
+  analysing.add(id);
+  const btns = [...box.querySelectorAll("button")]; btns.forEach((b) => { b.disabled = true; });
+  msg.textContent = "Leyendo la llamada… puede tardar un minuto.";
+  let text = "";
+  try {
+    const { error } = await sb.functions.invoke("call-analysis", { body: { booking_id: id } });
+    if (error) { try { text = (await error.context?.json?.())?.message || ""; } catch { /* ignore */ } text ||= "No se pudo analizar ahora. Intenta otra vez."; }
+  } finally { analysing.delete(id); btns.forEach((b) => { b.disabled = false; }); }
+  msg.textContent = text;
+  if (!text) { shownCalls = shownCalls && shownCalls.split("|")[0] + "|"; loadCalls(); loadClients(); }
 }
 async function openTranscript(id, body) {
   body.replaceChildren(el("p", { class: "muted small" }, "Cargando…"));
   const { data, error } = await sb.from("call_transcripts").select("content").eq("id", id).single();
   if (error || !data) { body.replaceChildren(el("p", { class: "muted small" }, "No se pudo abrir. Cierra y vuelve a intentar.")); setTimeout(() => body.closest("details")?.addEventListener("toggle", () => body.replaceChildren(), { once: true }), 0); return; }
   const turns = parseTranscript(data.content);
-  const copy = el("button", { class: "btn ghost small-btn", type: "button", onclick: async () => {
-    const text = turns.map((x) => [x.at, x.who ? x.who + ":" : "", x.text].filter(Boolean).join(" ")).join("\n");
-    try { await navigator.clipboard.writeText(text); copy.textContent = "Copiada ✓"; } catch { copy.textContent = "No se pudo copiar"; }
-    setTimeout(() => { copy.textContent = "Copiar texto"; }, 2000);
-  } }, "Copiar texto");
+  const copy = copyBtn("Copiar texto", () => turns.map((x) => [x.at, x.who ? x.who + ":" : "", x.text].filter(Boolean).join(" ")).join("\n"));
   body.replaceChildren(
     el("div", { class: "tr-text", tabindex: "0", role: "region", "aria-label": "Texto de la transcripción" }, ...turns.map((x) => el("p", {}, el("span", { class: "tr-who" }, [x.who, x.at].filter(Boolean).join(" · ")), x.text))),
     copy,
@@ -337,7 +487,7 @@ $("note-form").addEventListener("submit", async (e) => {
   $("note-msg").textContent = "Guardando…";
   const { error } = await sb.from("session_notes").insert({ booking_id: selected.id, body });
   $("note-msg").textContent = error ? "No se guardó." : "Guardada.";
-  if (!error) { $("note").value = ""; loadNotes(); }
+  if (!error) { $("note").value = ""; loadNotes(); if (!pinned && selected.id !== nextBooking?.id) loadAll(); }
 });
 
 const spent = (t) => (t.spent_seconds || 0) + (t.started_at ? Math.max(0, Math.floor((Date.now() - new Date(t.started_at)) / 1000)) : 0);
@@ -424,11 +574,11 @@ $("inperson-form").addEventListener("submit", async (e) => {
   }).select("*, caller:callers(*)").single();
   if (error) { $("ip-msg").textContent = "No se guardó. Intenta de nuevo."; return; }
   $("ip-name").value = ""; $("ip-time").value = ""; $("ip-note").value = "";
-  toggleInperson(false); selected = data; loadAll();
+  toggleInperson(false); choose(data, true); loadAll();
 });
 
-$("prev-day").addEventListener("click", () => { day = addDays(day, -1); selected = null; loadAll(); });
-$("next-day").addEventListener("click", () => { day = addDays(day, 1); selected = null; loadAll(); });
+$("prev-day").addEventListener("click", () => { day = addDays(day, -1); loadAll(); });
+$("next-day").addEventListener("click", () => { day = addDays(day, 1); loadAll(); });
 
 // ---------- caller profile: missions, photo, astral ----------
 const fmtClock = (t) => { const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return fmtTime(d); };
@@ -725,7 +875,7 @@ function mdNodes(md) {
     return span;
   };
   for (const raw of String(md).split("\n")) {
-    const line = raw.trim();
+    const line = raw.trim().replace(/^>\s?/, "");
     if (!line) { ul = null; continue; }
     const head = line.match(/^(?:#{1,4}\s*)?\*\*([^*]+)\*\*\s*[—:-]?\s*(.*)$/) || line.match(/^#{1,4}\s+(.*)$/);
     const item = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
@@ -791,26 +941,26 @@ async function makeBrief(auto = false) {
 }
 $("prep-btn").addEventListener("click", () => makeBrief(false));
 
-// ---------- search: people and brief topics ----------
+// ---------- search: people, notes, calls and AI texts ----------
 let qTimer = null;
+const KINDS = { persona: "Persona", reserva: "En su reserva", nota: "En tus notas", analisis: "En un análisis", transcripcion: "En una transcripción", resumen: "En su resumen" };
 async function openCaller(callerId) {
-  let bk = bookings.find((b) => b.caller_id === callerId);
-  if (!bk) {
-    const { data } = await sb.from("bookings").select("*, caller:callers(*)").eq("caller_id", callerId).order("start_at", { ascending: false }).limit(1);
-    bk = (data || [])[0];
-  }
+  const { data } = await sb.from("bookings").select("*, caller:callers(*)").eq("caller_id", callerId).order("start_at", { ascending: false });
+  const rows = data || [];
+  // their next call if it is the one coming up, else the last one that took place, else the latest booking
+  const bk = rows.find((b) => b.id === nextBooking?.id) || rows.find((b) => b.held && b.status === "accepted") || rows.find((b) => b.status === "accepted") || rows[0];
   if (!bk) return;
-  selected = bk; pinned = !bookings.includes(bk); openQuest = null;
+  choose(bk, bk.id !== nextBooking?.id);
   show("q-results", false); $("q").value = "";
   renderAgenda(); renderCaller();
-  $("caller").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelector(".col-caller").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("q").addEventListener("input", () => {
   clearTimeout(qTimer);
   const q = $("q").value.trim();
   if (q.length < 2) { show("q-results", false); return; }
   qTimer = setTimeout(async () => {
-    const { data, error } = await sb.rpc("search_callers", { q });
+    const { data, error } = await sb.rpc("search_clients", { q });
     if ($("q").value.trim() !== q) return;
     const ul = $("q-results"); ul.replaceChildren();
     const seen = new Set();
@@ -818,7 +968,7 @@ $("q").addEventListener("input", () => {
       const key = r.caller_id + r.kind;
       if (seen.has(key)) continue; seen.add(key);
       ul.append(el("li", {}, el("button", { type: "button", onclick: () => openCaller(r.caller_id) },
-        el("span", { class: "k" }, r.kind === "persona" ? "Persona" : "En su resumen"),
+        el("span", { class: "k" }, KINDS[r.kind] || "Coincidencia"),
         el("span", {}, r.name || "Sin nombre"),
         r.snippet ? el("span", { class: "s" }, r.snippet) : "")));
     }
@@ -837,6 +987,7 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".search")) sh
   btn.hidden = false;
   let rec = null, on = false, base = "";
   const stop = () => { on = false; btn.classList.remove("on"); btn.textContent = "🎙 Dictar"; rec?.stop(); };
+  stopMic = () => { if (on) stop(); };
   btn.addEventListener("click", () => {
     if (on) { stop(); return; }
     rec = new SR(); rec.lang = "es-PR"; rec.continuous = true; rec.interimResults = true;
@@ -865,13 +1016,14 @@ function tick() {
   const join = $("join-btn");
   if (!nextBooking) { $("countdown-label").textContent = "Próxima llamada"; $("countdown").textContent = "Ninguna"; join.hidden = true; return; }
   const s = new Date(nextBooking.start_at), e = new Date(nextBooking.end_at);
-  const inCall = now >= s && now < e;
+  const inCall = now >= s && now < e, late = now >= e;
   const target = inCall ? e : s;
   let left = Math.max(0, Math.floor((target - now) / 1000));
   const d = Math.floor(left / 86400); left %= 86400;
   const p = (n) => String(n).padStart(2, "0");
-  $("countdown-label").textContent = inCall ? "En llamada · termina en" : "Próxima llamada en";
-  $("countdown").textContent = (d ? `${d}d ` : "") + `${p(Math.floor(left / 3600))}:${p(Math.floor(left / 60) % 60)}:${p(left % 60)}`;
+  if (late) { const m = Math.floor((now - e) / 1000); $("countdown-label").textContent = "Pasó de su hora"; $("countdown").textContent = `+${p(Math.floor(m / 60))}:${p(m % 60)}`; }
+  else $("countdown-label").textContent = inCall ? "En llamada · termina en" : "Próxima llamada en";
+  if (!late) $("countdown").textContent = (d ? `${d}d ` : "") + `${p(Math.floor(left / 3600))}:${p(Math.floor(left / 60) % 60)}:${p(left % 60)}`;
   if (nextBooking.meeting_url) { join.href = nextBooking.meeting_url; join.hidden = false; } else join.hidden = true;
 }
 setInterval(() => { tick(); tickTasks(); }, 1000);

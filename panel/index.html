@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=8">
+<link rel="stylesheet" href="panel.css?v=9">
 </head>
 <body>
 
@@ -61,8 +61,8 @@
       <span class="muted" id="today-label"></span>
     </div>
     <div class="search" role="search">
-      <label for="q" class="sr">Buscar persona o tema</label>
-      <input id="q" type="search" placeholder="Buscar persona o tema…" autocomplete="off" maxlength="80">
+      <label for="q" class="sr">Buscar clientes</label>
+      <input id="q" type="search" placeholder="Nombre, teléfono, correo o tema…" autocomplete="off" maxlength="80">
       <ul id="q-results" class="q-results" hidden></ul>
     </div>
     <div class="top-right">
@@ -83,10 +83,26 @@
     <details id="apps-old-wrap" hidden><summary class="small">Decididas (últimas 30)</summary><ul id="apps-old" class="apps-list"></ul></details>
   </details>
 
+  <!-- Clients -->
+  <details class="card apps" id="clients">
+    <summary><span class="h2">Clientes</span> <span class="chip" id="clients-count"></span></summary>
+    <div class="row clients-bar">
+      <div class="tabs" role="group" aria-label="Qué clientes ver">
+        <button type="button" data-tab="done" aria-pressed="true">Completaron llamada</button>
+        <button type="button" data-tab="all" aria-pressed="false">Todas las personas</button>
+      </div>
+      <label for="clients-filter" class="sr">Filtrar la lista</label>
+      <input id="clients-filter" type="search" placeholder="Filtrar por nombre, teléfono o correo…" autocomplete="off" maxlength="80">
+    </div>
+    <ul id="clients-list" class="clients-list"></ul>
+    <button class="linkbtn" type="button" id="clients-more" hidden>Ver más</button>
+  </details>
+
   <div class="cols">
     <!-- Caller -->
     <section class="card col-caller" aria-labelledby="caller-name">
-      <div id="caller-empty" class="muted">No hay llamadas pendientes hoy.</div>
+      <div id="focus-bar" class="focus-bar" role="status" hidden><span id="focus-text"></span><button class="linkbtn" type="button" id="focus-back"></button></div>
+      <div id="caller-empty" class="muted">No hay próximas llamadas. Las personas con las que ya hablaste están en «Clientes».</div>
       <div id="caller" hidden>
         <div id="make-profile" class="quest-intro" hidden>
           <p class="small">Esta cita se añadió a mano. Crea su ficha para empezar las misiones.</p>
@@ -139,8 +155,9 @@
     </section>
 
     <!-- Session -->
-    <section class="card col-session accent" aria-labelledby="session-title">
+    <section class="card col-session accent" id="session" aria-labelledby="session-title">
       <h2 id="session-title" class="h2">Sesión</h2>
+      <p id="tr-remind" class="remind small" hidden></p>
       <div class="prep" id="prep">
         <div class="row space"><p class="lbl">Preparación ✨</p><button class="btn ghost small-btn" type="button" id="prep-btn">Preparar resumen</button></div>
         <div id="prep-body" class="prep-body"></div>
@@ -158,8 +175,8 @@
         <ul id="notes-list" class="notes"></ul>
       </div>
       <div>
-        <p class="lbl">Transcripciones de llamadas</p>
-        <div id="transcripts" class="transcripts"></div>
+        <p class="lbl">Llamadas de esta persona</p>
+        <div id="calls" class="transcripts"></div>
       </div>
     </section>
 
@@ -200,6 +217,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=10"></script>
+<script type="module" src="panel.js?v=11"></script>
 </body>
 </html>
