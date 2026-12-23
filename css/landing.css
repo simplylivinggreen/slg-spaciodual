@@ -24,10 +24,10 @@ a{color:var(--teal-d)}
 .hero h2{font:400 19px/1.6 var(--sans)}
 .hero-img{border-left:8px solid var(--gold);min-height:440px;background:#26413d url('../images/landing-lotus.jpg') center/cover no-repeat}
 
-.two h1{font-size:clamp(28px,3.4vw,38px)}
-.two h2.lead{font:400 17px/1.6 var(--sans);text-wrap:wrap}
-.two h2.lead span{display:block}
-.two h2.lead span+span{margin-top:12px}
+.two h1,.letter h1{font-size:clamp(28px,3.4vw,38px)}
+.lead{font:400 17px/1.6 var(--sans);text-wrap:wrap}
+.lead span{display:block}
+.lead span+span{margin-top:12px}
 .two{display:grid;grid-template-columns:1fr 1fr;padding-top:64px;padding-bottom:64px}
 .two>div{display:flex;flex-direction:column;gap:16px}
 .two>div:first-child{padding-right:48px}
@@ -36,8 +36,9 @@ a{color:var(--teal-d)}
 .letter{display:grid;grid-template-columns:300px minmax(0,1fr);background:var(--sand)}
 .letter img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top}
 .letter-body{padding:36px 40px;display:flex;flex-direction:column;gap:14px;justify-content:center}
-.hello{font-weight:700;color:var(--teal)}
-.sign{font:italic 400 22px/1.3 var(--serif);color:var(--teal)}
+.hello{font:700 17px/1.6 var(--sans);color:var(--teal)}
+.sign{font:italic 400 22px/1.3 var(--serif);color:var(--teal);margin:0}
+.sign span{display:block;margin-top:16px}
 .sign small{display:block;font:700 14px/1.6 var(--sans)}
 
 .work{padding-top:64px;padding-bottom:72px}
