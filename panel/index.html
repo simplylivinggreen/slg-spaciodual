@@ -7,7 +7,7 @@
 <title>Panel | SpacioDual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="panel.css?v=9">
+<link rel="stylesheet" href="panel.css?v=10">
 </head>
 <body>
 
@@ -207,8 +207,7 @@
         <form id="task-form" class="row">
           <label for="task-label" class="sr">Nueva tarea</label>
           <input id="task-label" placeholder="Nueva tarea" required maxlength="120">
-          <label for="task-min" class="sr">Minutos</label>
-          <input id="task-min" type="number" min="0" max="600" value="15" class="mins">
+          <label for="task-min" class="mins-label"><input id="task-min" type="number" min="0" max="600" value="15" class="mins"> minutos</label>
           <button class="btn" type="submit">Añadir</button>
         </form>
         <p class="muted small" id="tasks-left"></p>
@@ -217,6 +216,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=11"></script>
+<script type="module" src="panel.js?v=12"></script>
 </body>
 </html>

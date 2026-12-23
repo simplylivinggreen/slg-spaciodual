@@ -161,7 +161,14 @@ if (HASH.get("error_code") || HASH.get("error")) {
 document.querySelectorAll("[data-logout]").forEach((b) => b.addEventListener("click", async () => { await sb.auth.signOut(); boot(); }));
 
 // ---------- data ----------
+let todayKey = ymd(day), rolledFor = "";
 async function loadAll() {
+  const now = ymd(new Date());
+  if (now !== todayKey) { if (ymd(day) === todayKey) day = startOfDay(new Date()); todayKey = now; } // panel left open overnight
+  if (rolledFor !== now) { // unfinished tasks from earlier days move to today
+    const { error } = await sb.rpc("roll_tasks", { p_today: now });
+    if (!error) rolledFor = now;
+  }
   $("today-label").textContent = cap(fmtDay(day));
   const from = day.toISOString(), to = addDays(day, 1).toISOString();
   const [b, n, t] = await Promise.all([
@@ -513,6 +520,7 @@ function renderTasks() {
     cb.checked = t.done;
     cb.addEventListener("change", async () => {
       t.done = cb.checked;
+      if (!t.done && t.day < todayKey) rolledFor = "";
       if (t.done) await stopTimer(t);
       renderTasks();
       await sb.from("day_tasks").update({ done: t.done }).eq("id", t.id);
@@ -521,7 +529,7 @@ function renderTasks() {
     btn.addEventListener("click", async () => { if (t.started_at) await stopTimer(t); else await startTimer(t); renderTasks(); });
     if (t.done) btn.disabled = true;
     ul.append(el("li", { class: t.done ? "done" : "" },
-      el("label", {}, cb, el("span", {}, t.label), el("span", { class: "m", "data-task": t.id }, `${mm(spent(t))} / ${t.minutes} min`)),
+      el("label", {}, cb, el("span", {}, t.label, t.first_day && t.first_day < t.day ? el("small", { class: "from" }, "Pendiente desde el " + new Date(t.first_day + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short" })) : ""), el("span", { class: "m", "data-task": t.id }, `${mm(spent(t))} / ${t.minutes} min`)),
       btn));
   }
   $("tasks-count").textContent = `${done} de ${tasks.length}`;
@@ -530,7 +538,7 @@ function renderTasks() {
 }
 function renderTaskTotals() {
   if (!tasks.length) { $("tasks-left").textContent = "Añade lo que tienes que completar hoy."; return; }
-  const worked = tasks.reduce((a, t) => a + spent(t), 0);
+  const worked = tasks.reduce((a, t) => a + spent(t) - (t.carried_seconds || 0), 0);
   const left = tasks.filter((t) => !t.done).reduce((a, t) => a + t.minutes, 0);
   $("tasks-left").textContent = `Trabajado hoy: ${mm(worked)} min · Planeado pendiente: ${left} min`;
 }
@@ -549,7 +557,7 @@ $("task-form").addEventListener("submit", async (e) => {
   const minutes = Math.max(0, Math.min(600, parseInt($("task-min").value, 10) || 0));
   if (!label) return;
   const { data, error } = await sb.from("day_tasks").insert({ day: ymd(day), label, minutes }).select().single();
-  if (!error) { tasks.push(data); $("task-label").value = ""; renderTasks(); }
+  if (!error) { if (data.day < todayKey) rolledFor = ""; tasks.push(data); $("task-label").value = ""; renderTasks(); }
 });
 
 // ---------- in-person appointments (added by hand; Cal.com bookings come in on their own) ----------
