@@ -169,3 +169,13 @@ textarea{resize:vertical}
 .social-edit{min-height:44px}
 .social-form{display:flex;flex-direction:column;gap:8px;width:100%}
 .social-form label{display:flex;flex-direction:column;gap:4px}
+
+/* call transcripts */
+.transcripts{display:flex;flex-direction:column;gap:8px}
+.transcripts>p{margin:0}
+.tr{background:var(--cream);border-radius:10px;padding:0 14px}
+.tr summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600}
+.tr-body{padding:0 0 12px}
+.tr-text{max-height:420px;overflow-y:auto;margin-bottom:10px;padding-right:6px}
+.tr-text p{margin:0 0 12px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.tr-who{display:block;font-size:12px;color:var(--muted)}

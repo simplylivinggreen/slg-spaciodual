@@ -259,7 +259,66 @@ async function renderCaller() {
   $("f-consent").textContent = selected.caller
     ? `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`
     : "Cita añadida a mano en el panel (sin formulario).";
-  await loadNotes();
+  await Promise.all([loadNotes(), loadTranscripts()]);
+}
+
+// ---------- call transcripts: listed per call, the text loads only when opened ----------
+let shownTranscripts = null; // what is on screen, so the minute refresh doesn't close an open transcript
+async function loadTranscripts() {
+  const box = $("transcripts"), callerId = selected?.caller_id || null;
+  const line = (t) => el("p", { class: "muted small" }, t);
+  if (shownTranscripts?.split("|")[0] !== String(callerId)) { shownTranscripts = null; box.replaceChildren(); }
+  if (!callerId) { shownTranscripts = null; box.replaceChildren(line("Todavía no hay transcripciones.")); return; }
+  const { data: calls, error: e1 } = await sb.from("bookings").select("id, start_at").eq("caller_id", callerId);
+  const { data, error: e2 } = e1 ? {} : await sb.from("call_transcripts").select("id, booking_id, created_at").in("booking_id", (calls || []).map((x) => x.id)).is("archived_at", null).order("created_at", { ascending: false });
+  if ((selected?.caller_id || null) !== callerId) return; // switched person while loading
+  if (e1 || e2) { if (!shownTranscripts) box.replaceChildren(line("No se pudieron cargar las transcripciones.")); return; }
+  const key = [callerId, ...(data || []).map((t) => t.id)].join("|");
+  if (key === shownTranscripts) return;
+  shownTranscripts = key;
+  if (!data?.length) { box.replaceChildren(line("Todavía no hay transcripciones.")); return; }
+  box.replaceChildren(...data.map((t) => {
+    const at = calls.find((x) => x.id === t.booking_id)?.start_at || t.created_at;
+    const body = el("div", { class: "tr-body" });
+    const d = el("details", { class: "tr" }, el("summary", {}, "Llamada del " + new Date(at).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })), body);
+    d.addEventListener("toggle", () => { if (d.open && !body.childNodes.length) openTranscript(t.id, body); });
+    return d;
+  }));
+}
+async function openTranscript(id, body) {
+  body.replaceChildren(el("p", { class: "muted small" }, "Cargando…"));
+  const { data, error } = await sb.from("call_transcripts").select("content").eq("id", id).single();
+  if (error || !data) { body.replaceChildren(el("p", { class: "muted small" }, "No se pudo abrir. Cierra y vuelve a intentar.")); setTimeout(() => body.closest("details")?.addEventListener("toggle", () => body.replaceChildren(), { once: true }), 0); return; }
+  const turns = parseTranscript(data.content);
+  const copy = el("button", { class: "btn ghost small-btn", type: "button", onclick: async () => {
+    const text = turns.map((x) => [x.at, x.who ? x.who + ":" : "", x.text].filter(Boolean).join(" ")).join("\n");
+    try { await navigator.clipboard.writeText(text); copy.textContent = "Copiada ✓"; } catch { copy.textContent = "No se pudo copiar"; }
+    setTimeout(() => { copy.textContent = "Copiar texto"; }, 2000);
+  } }, "Copiar texto");
+  body.replaceChildren(
+    el("div", { class: "tr-text", tabindex: "0", role: "region", "aria-label": "Texto de la transcripción" }, ...turns.map((x) => el("p", {}, el("span", { class: "tr-who" }, [x.who, x.at].filter(Boolean).join(" · ")), x.text))),
+    copy,
+    el("p", { class: "tiny" }, "Transcripción automática: puede tener errores."));
+}
+// WebVTT/SRT from Cal Video -> [{who, at, text}], joining lines in a row from the same person. Plain text stays as is.
+function parseTranscript(raw) {
+  const s = String(raw || "").replace(/\r/g, "");
+  if (!s.includes("-->") && !s.startsWith("WEBVTT") && s.trim()) return [{ who: "", at: "", text: s.trim() }];
+  const out = [];
+  for (const part of s.split(/\n{2,}/)) {
+    const lines = part.split("\n"), i = lines.findIndex((l) => l.includes("-->"));
+    if (i < 0) continue;
+    const m = lines[i].match(/(?:(\d+):)?(\d{2}):(\d{2})[.,]\d+\s*-->/);
+    let text = lines.slice(i + 1).join(" "), who = "";
+    const v = text.match(/^<v>([^<]*?):?<\/v>/) || text.match(/^<v(?:\.[^\s>]*)?\s+([^>]*)>/);
+    if (v) { who = v[1].trim(); text = text.slice(v[0].length); }
+    text = text.replace(/<\/?(?:v|c|i|b|u|lang|ruby|rt)(?:[.\s][^>]*)?>/g, "").trim();
+    if (!text) continue;
+    const last = out[out.length - 1];
+    if (last && last.who === who && last.text.length < 600) last.text += " " + text;
+    else out.push({ who, at: m ? `${(+m[1] || 0) * 60 + +m[2]}:${m[3]}` : "", text });
+  }
+  return out.length ? out : [{ who: "", at: "", text: "La transcripción está vacía." }];
 }
 
 async function loadNotes() {
