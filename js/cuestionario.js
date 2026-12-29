@@ -6,7 +6,7 @@
 
   // Cloudflare Turnstile: checks that a person is sending this. The server refuses anything without it.
   var box = document.getElementById('captcha'), token = '', widget = null, broken = false;
-  var NO_LOAD = 'No se pudo cargar la verificación de seguridad. Recarga la página o prueba con otro navegador. Si sigue igual, escribe a soporte@spaciodual.com.';
+  var NO_LOAD = 'No se pudo cargar la verificación de seguridad. Recarga la página o prueba con otro navegador. Si sigue igual, escribe a patria@spaciodual.com.';
   function clearCheck() { token = ''; if (widget !== null) window.turnstile.reset(widget); }
   window.captchaReady = function () {
     widget = window.turnstile.render(box, {
@@ -49,8 +49,8 @@
       form.hidden = true; document.getElementById('intro').hidden = true;
       var done = document.getElementById('done'); done.hidden = false; window.scrollTo(0, 0); done.focus({ preventScroll: true });
     } catch (s) {
-      msg.textContent = s === 429 ? 'Ya recibimos varias respuestas en poco tiempo. Intenta más tarde o escribe a soporte@spaciodual.com.'
-        : 'No se pudo enviar. Tus respuestas siguen aquí: intenta otra vez o escribe a soporte@spaciodual.com.';
+      msg.textContent = s === 429 ? 'Ya recibimos varias respuestas en poco tiempo. Intenta más tarde o escribe a patria@spaciodual.com.'
+        : 'No se pudo enviar. Tus respuestas siguen aquí: intenta otra vez o escribe a patria@spaciodual.com.';
       if (s === 403) msg.textContent = 'La verificación de seguridad venció. Espera a que termine otra vez y vuelve a enviar.';
       clearCheck(); // each check works only once
       btn.disabled = false; btn.textContent = label;
