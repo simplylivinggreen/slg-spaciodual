@@ -239,7 +239,7 @@ async function loadAll() {
 // ---------- questionnaires ----------
 let appsOpened = false;
 async function loadApps() {
-  const cols = "id,created_at,name,email,change_wanted,since_when,tried,explore,modality,extra,status,decided_at";
+  const cols = "id,created_at,name,email,change_wanted,since_when,tried,explore,modality,extra,whatsapp,location,areas,goal,blocker,service,prior_process,what_worked,availability,readiness,status,decided_at";
   const [n, o] = await Promise.all([
     sb.from("applications").select(cols).eq("status", "new").order("created_at"),
     sb.from("applications").select(cols).neq("status", "new").order("decided_at", { ascending: false }).limit(30),
@@ -258,11 +258,21 @@ function appItem(a) {
     el("div", {}, el("p", { class: "who" }, a.name), el("a", { href: "mailto:" + a.email, class: "small wrap-any" }, a.email),
       el("span", { class: "muted small" }, ` · ${cap(fmtDay(new Date(a.created_at)))}`)));
   const row = (k, v) => { if (v) li.append(el("div", {}, el("p", { class: "lbl" }, k), el("p", { class: "ans" }, v))); };
-  row("Qué quiere cambiar o aclarar", a.change_wanted);
+  row("WhatsApp", a.whatsapp);
+  row("País y ciudad", a.location);
+  row("Qué le trae a Spacio Dual", a.change_wanted);
+  row("Áreas donde necesita un cambio", (a.areas || []).join(", "));
   row("Hace cuánto", a.since_when);
+  row("Qué habría cambiado en tres meses", a.goal);
   row("Qué ha intentado", a.tried);
+  row("Qué le ha detenido", a.blocker);
   row("Qué le gustaría explorar", (a.explore || []).join(", "));
   row("Modalidad que le interesa", a.modality);
+  row("Servicio que le interesa", a.service);
+  row("Proceso previo de coaching, terapia o acompañamiento", a.prior_process);
+  row("Qué le funcionó", a.what_worked);
+  row("Días y horarios cómodos", a.availability);
+  row("Qué tan preparado/a se siente", a.readiness && `${a.readiness} de 10`);
   row("Algo más", a.extra);
   if (a.status !== "new") li.append(el("span", { class: "chip", style: "align-self:flex-start" }, a.status === "approved" ? "Aprobada · enlace enviado" : "No por ahora"));
   if (a.status !== "approved") {

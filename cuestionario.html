@@ -3,56 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cuestionario inicial | Spacio Dual</title>
+<title>Cuestionario | Spacio Dual</title>
 <meta name="description" content="Cuéntale a Patria qué quieres trabajar. Toma unos 5 minutos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Tenor+Sans&display=swap">
-<link rel="stylesheet" href="css/landing.css?v=7">
+<link rel="stylesheet" href="css/landing.css?v=8">
 </head>
 <body>
 <main>
-  <div class="in narrow q-head" id="intro">
-    <a class="kicker" href="index.html">SPACIO DUAL / PATRIA ROCHE</a>
-    <h1>Cuestionario inicial</h1>
-    <p>Toma unos 5 minutos. Solo Patria y el equipo de SpacioDual leen tus respuestas.</p>
-  </div>
+  <section class="hero q-hero" id="intro">
+    <a class="mono" href="index.html" aria-label="Spacio Dual, inicio"><span aria-hidden="true">S</span><span aria-hidden="true">D</span></a>
+    <p class="brand">SPACIO DUAL</p>
+    <svg class="lotus" width="40" height="24" viewBox="0 0 40 24" aria-hidden="true"><path d="M20 22 C12 23 5 20 1 15 C8 14 15 17 20 22 Z"></path><path d="M20 22 C28 23 35 20 39 15 C32 14 25 17 20 22 Z"></path><path d="M20 22 C14 20 9 14 8 7 C14 9 18 14 20 22 Z"></path><path d="M20 22 C26 20 31 14 32 7 C26 9 22 14 20 22 Z"></path><path d="M20 1 C24 7 24 16 20 22 C16 16 16 7 20 1 Z"></path></svg>
+    <h1>Cuéntame sobre ti</h1>
+    <p class="lead">Gracias por dar este primer paso. Tus respuestas son confidenciales y me ayudarán a prepararme para acompañarte de la mejor manera.</p>
+  </section>
   <form id="q" class="in narrow" novalidate>
-    <div class="f" data-f="nombre"><label for="nombre">¿Cómo te llamas?</label><input type="text" id="nombre" name="nombre" autocomplete="name" maxlength="80" required></div>
-    <div class="f" data-f="correo"><label for="correo">¿Cuál es tu correo?</label><input type="email" id="correo" name="correo" autocomplete="email" maxlength="160" required></div>
-    <div class="f" data-f="cambio"><label for="cambio">¿Qué te gustaría cambiar o aclarar en este momento?</label><textarea id="cambio" name="cambio" rows="5" maxlength="3000" required></textarea></div>
-    <fieldset class="f" data-f="tiempo"><legend>¿Hace cuánto te sientes así? <small>(opcional)</small></legend>
-      <label class="opt"><input type="radio" name="tiempo" value="Menos de un mes"> <span>Menos de un mes</span></label>
-      <label class="opt"><input type="radio" name="tiempo" value="Unos meses"> <span>Unos meses</span></label>
-      <label class="opt"><input type="radio" name="tiempo" value="Un año o más"> <span>Un año o más</span></label>
-      <label class="opt"><input type="radio" name="tiempo" value="No sé"> <span>No sé</span></label>
+    <div class="progress"><p id="paso" aria-live="polite">Paso 1 de 5</p><div class="bar" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+    <fieldset class="step" data-step="1">
+      <legend tabindex="-1"><span>01</span>Sobre ti</legend>
+      <div class="f" data-f="nombre"><label for="nombre">Nombre completo *</label><input type="text" id="nombre" name="nombre" autocomplete="name" maxlength="80" required></div>
+      <div class="two">
+      <div class="f" data-f="correo"><label for="correo">Correo electrónico *</label><input type="email" id="correo" name="correo" autocomplete="email" maxlength="160" required></div>
+      <div class="f" data-f="whatsapp"><label for="whatsapp">WhatsApp (con código de país) *</label><input type="tel" id="whatsapp" name="whatsapp" autocomplete="tel" maxlength="30" placeholder="+1 787 000 0000" required></div>
+      </div>
+      <div class="f" data-f="lugar"><label for="lugar">País y ciudad</label><input type="text" id="lugar" name="lugar" maxlength="120"></div>
     </fieldset>
-    <div class="f" data-f="intentado"><label for="intentado">¿Qué has intentado hasta ahora? <small>(opcional)</small></label><textarea id="intentado" name="intentado" rows="4" maxlength="3000"></textarea></div>
-    <fieldset class="f" data-f="explorar"><legend>¿Qué te gustaría explorar? <small>(opcional, elige las que quieras)</small></legend>
-      <label class="opt"><input type="checkbox" name="explorar" value="Reflexión espiritual"> <span>Reflexión espiritual</span></label>
-      <label class="opt"><input type="checkbox" name="explorar" value="Meditación guiada"> <span>Meditación guiada</span></label>
-      <label class="opt"><input type="checkbox" name="explorar" value="Hábitos"> <span>Hábitos</span></label>
-      <label class="opt"><input type="checkbox" name="explorar" value="No sé todavía"> <span>No sé todavía</span></label>
+    <fieldset class="step" data-step="2" hidden>
+      <legend tabindex="-1"><span>02</span>Tu momento actual</legend>
+      <div class="f" data-f="cambio"><label for="cambio">¿Qué te trae hoy a Spacio Dual? *</label><textarea id="cambio" name="cambio" rows="4" maxlength="3000" required></textarea></div>
+      <div class="f" data-f="areas" role="group" aria-labelledby="l-areas"><span class="q" id="l-areas">¿En qué áreas de tu vida sientes que necesitas un cambio? <em>Puedes marcar varias</em></span><div class="pills">
+        <label class="pill"><input type="checkbox" name="areas" value="Propósito de vida"><span>Propósito de vida</span></label>
+        <label class="pill"><input type="checkbox" name="areas" value="Vida profesional"><span>Vida profesional</span></label>
+        <label class="pill"><input type="checkbox" name="areas" value="Relaciones"><span>Relaciones</span></label>
+        <label class="pill"><input type="checkbox" name="areas" value="Bienestar"><span>Bienestar</span></label>
+        <label class="pill"><input type="checkbox" name="areas" value="Crecimiento espiritual"><span>Crecimiento espiritual</span></label>
+      </div></div>
     </fieldset>
-    <fieldset class="f" data-f="modalidad"><legend>¿Qué modalidad te interesa? <small>(opcional)</small></legend>
-      <label class="opt"><input type="radio" name="modalidad" value="Proceso Integral (6 sesiones)"> <span>Proceso Integral (6 sesiones)</span></label>
-      <label class="opt"><input type="radio" name="modalidad" value="Acompañamiento enfocado (3 sesiones)"> <span>Acompañamiento enfocado (3 sesiones)</span></label>
-      <label class="opt"><input type="radio" name="modalidad" value="Sesión individual"> <span>Sesión individual</span></label>
-      <label class="opt"><input type="radio" name="modalidad" value="Quiero que Patria me sugiera"> <span>Quiero que Patria me sugiera</span></label>
+    <fieldset class="step" data-step="3" hidden>
+      <legend tabindex="-1"><span>03</span>Lo que buscas</legend>
+      <div class="f" data-f="meta"><label for="meta">Si dentro de tres meses tu vida fuera diferente, ¿qué habría cambiado?</label><textarea id="meta" name="meta" rows="4" maxlength="3000"></textarea></div>
+      <div class="f" data-f="intentado"><label for="intentado">¿Qué has intentado hasta ahora para lograrlo?</label><textarea id="intentado" name="intentado" rows="4" maxlength="3000"></textarea></div>
+      <div class="f" data-f="freno"><label for="freno">¿Qué sientes que te ha detenido?</label><textarea id="freno" name="freno" rows="4" maxlength="3000"></textarea></div>
     </fieldset>
-    <div class="f" data-f="algo_mas"><label for="algo_mas">¿Algo más que Patria deba saber? <small>(opcional)</small></label><textarea id="algo_mas" name="algo_mas" rows="4" maxlength="3000"></textarea></div>
-    <div class="f" data-f="acepta"><label class="opt"><input type="checkbox" id="acepta" name="acepta" required> <span>Acepto que SpacioDual guarde mis respuestas para evaluar mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></span></label></div>
+    <fieldset class="step" data-step="4" hidden>
+      <legend tabindex="-1"><span>04</span>Tu proceso</legend>
+      <div class="f" data-f="servicio" role="group" aria-labelledby="l-servicio"><span class="q" id="l-servicio">¿Qué servicio te interesa?</span><div class="pills">
+        <label class="pill"><input type="radio" name="servicio" value="Life &amp; Professional Coaching"><span>Life &amp; Professional Coaching</span></label>
+        <label class="pill"><input type="radio" name="servicio" value="Consejería Espiritual"><span>Consejería Espiritual</span></label>
+        <label class="pill"><input type="radio" name="servicio" value="Ambos"><span>Ambos</span></label>
+        <label class="pill"><input type="radio" name="servicio" value="Aún no estoy seguro/a"><span>Aún no estoy seguro/a</span></label>
+      </div></div>
+      <div class="f" data-f="previo" role="group" aria-labelledby="l-previo"><span class="q" id="l-previo">¿Has tenido antes un proceso de coaching, terapia o acompañamiento espiritual?</span><div class="pills">
+        <label class="pill"><input type="radio" name="previo" value="Sí"><span>Sí</span></label>
+        <label class="pill"><input type="radio" name="previo" value="No"><span>No</span></label>
+      </div></div>
+      <div class="f" data-f="funciono"><label for="funciono">Si respondiste sí, ¿qué te funcionó?</label><input type="text" id="funciono" name="funciono" maxlength="1000"></div>
+      <div class="f" data-f="horarios"><label for="horarios">¿Qué días y horarios te resultan más cómodos?</label><input type="text" id="horarios" name="horarios" maxlength="500"></div>
+    </fieldset>
+    <fieldset class="step" data-step="5" hidden>
+      <legend tabindex="-1"><span>05</span>Tu compromiso</legend>
+      <div class="f" data-f="compromiso" role="group" aria-labelledby="l-compromiso"><span class="q" id="l-compromiso">Del 1 al 10, ¿qué tan preparado/a te sientes para comenzar este proceso?</span><div class="pills">
+        <label class="pill"><input type="radio" name="compromiso" value="1"><span>1</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="2"><span>2</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="3"><span>3</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="4"><span>4</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="5"><span>5</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="6"><span>6</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="7"><span>7</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="8"><span>8</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="9"><span>9</span></label>
+        <label class="pill"><input type="radio" name="compromiso" value="10"><span>10</span></label>
+      </div></div>
+      <div class="f" data-f="algo_mas"><label for="algo_mas">¿Hay algo más que te gustaría que supiera antes de nuestra primera conversación?</label><textarea id="algo_mas" name="algo_mas" rows="4" maxlength="3000"></textarea></div>
+      <div class="f" data-f="acepta"><label class="opt"><input type="checkbox" id="acepta" name="acepta" required> <span>Acepto que SpacioDual guarde mis respuestas para evaluar mi solicitud. <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></span></label></div>
+      <div class="f captcha"><div id="captcha" data-sitekey="0x4AAAAAAG-l4pLBj6hrxzqD"></div></div>
+    </fieldset>
     <div class="trap" aria-hidden="true"><label>No llenes este campo <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-    <div class="f captcha"><div id="captcha" data-sitekey="0x4AAAAAAG-l4pLBj6hrxzqD"></div></div>
     <p id="msg" class="err" role="alert"></p>
-    <div><button class="btn" type="submit">Enviar mis respuestas</button></div>
+    <div class="nav"><button class="back" id="atras" type="button" hidden>Atrás</button><button class="btn gold" id="sigue" type="submit">Siguiente</button></div>
+    <p class="note" id="aviso" hidden>Este acompañamiento no sustituye la atención médica ni psicológica profesional. Si estás atravesando una crisis, te animo a buscar apoyo especializado.</p>
   </form>
   <section id="done" class="in narrow done" tabindex="-1" hidden>
-    <a class="kicker" href="index.html">SPACIO DUAL / PATRIA ROCHE</a>
-    <h1>Gracias. Recibí tus respuestas.</h1>
-    <p>Voy a leerlas con calma. Si el acompañamiento está alineado con lo que buscas, te llegará un correo con el enlace para tu llamada de 30 minutos sin costo. Revisa también la carpeta de spam.</p>
-    <p>Si ya habías enviado el cuestionario y todavía no te he respondido, leeré tus primeras respuestas. No hace falta enviarlo otra vez.</p>
-    <p class="sign">Patria</p>
+    <svg class="lotus" width="76" height="46" viewBox="0 0 40 24" aria-hidden="true"><path d="M20 22 C12 23 5 20 1 15 C8 14 15 17 20 22 Z"></path><path d="M20 22 C28 23 35 20 39 15 C32 14 25 17 20 22 Z"></path><path d="M20 22 C14 20 9 14 8 7 C14 9 18 14 20 22 Z"></path><path d="M20 22 C26 20 31 14 32 7 C26 9 22 14 20 22 Z"></path><path d="M20 1 C24 7 24 16 20 22 C16 16 16 7 20 1 Z"></path></svg>
+    <h1>Gracias por compartir</h1>
+    <p>Me pondré en contacto contigo muy pronto.</p>
+    <p class="sign">Con cariño, Patria</p>
+    <p class="note">Revisa también la carpeta de spam de tu correo. Si ya habías enviado el cuestionario y todavía no te he respondido, leeré tus primeras respuestas.</p>
     <a href="index.html">Volver al inicio</a>
   </section>
 </main>
@@ -62,6 +100,6 @@
   <a href="privacidad.html">Privacidad</a>
   <a href="https://spaciodual.com/">SpacioDual.com</a>
 </footer>
-<script src="js/cuestionario.js?v=3"></script>
+<script src="js/cuestionario.js?v=4"></script>
 </body>
 </html>
