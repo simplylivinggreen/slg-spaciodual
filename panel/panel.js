@@ -78,13 +78,15 @@ function el(tag, props = {}, ...kids) {
 }
 
 // ---------- auth ----------
-const only = (id) => ["login", "mfa", "recover", "pending", "app"].forEach((s) => show(s, s === id));
+const only = (id) => ["login", "mfa", "recover", "pending", "offline", "app"].forEach((s) => show(s, s === id));
 async function boot() {
-  const { data: { session } } = await sb.auth.getSession();
+  const { data: { session }, error: se } = await sb.auth.getSession();
+  if (!session && se && offline(se)) { only("offline"); return; } // still signed in, just no connection
   if (!session) { mfa = null; only(recovering ? "recover" : "login"); return; }
   if (!(await secondStep())) return; // the code screen is up
   if (recovering) { only("recover"); return; }
-  const { data: staff } = await sb.from("staff").select("name").eq("user_id", session.user.id).maybeSingle();
+  const { data: staff, error } = await sb.from("staff").select("name").eq("user_id", session.user.id).maybeSingle();
+  if (error) { only("offline"); return; } // a failed check is not "no access"
   if (!staff) { only("pending"); return; }
   only("app");
   await loadAll();
@@ -131,6 +133,13 @@ $("mfa-form").addEventListener("submit", async (e) => {
   mfa = null; boot();
 });
 
+$("offline-retry").addEventListener("click", async () => {
+  const btn = $("offline-retry"); btn.disabled = true; say("offline-msg", "Conectando…");
+  try { await boot(); } finally { btn.disabled = false; say("offline-msg", $("offline").hidden ? "" : "Todavía no conecta. Espera un momento y prueba otra vez."); }
+});
+
+// No answer from the server. Each browser words it differently (Safari says "Load failed").
+const offline = (error) => error?.name === "AuthRetryableFetchError" || /fetch|network|load failed|connection/i.test(String(error?.message || ""));
 // Plain-Spanish messages for what Supabase answers.
 function authMsg(error) {
   const code = error?.code || "";
@@ -143,7 +152,7 @@ function authMsg(error) {
   if (code === "mfa_verification_failed" || code === "mfa_challenge_expired") return "Ese código no es correcto o ya cambió. Escribe el que ves ahora en la app. Si sigue fallando, revisa que la hora de tu teléfono esté en automático.";
   if (code === "over_request_rate_limit") return "Demasiados intentos. Espera unos minutos y prueba otra vez.";
   if (code === "same_password") return "Esa es tu contraseña actual. Escribe una distinta.";
-  if (/fetch|network/i.test(m)) return "No hay conexión. Revisa el internet e intenta de nuevo.";
+  if (offline(error)) return "No pudimos conectar. Revisa tu internet e intenta de nuevo en un momento.";
   return "Algo falló. Intenta de nuevo en un minuto. Si sigue pasando, avísale a Sorofe.";
 }
 function say(id, text, isErr = false) { $(id).textContent = text; $(id).classList.toggle("err", isErr); }

@@ -83,6 +83,16 @@
   </div>
 </main>
 
+<!-- Signed in, but the panel couldn't reach the server -->
+<main id="offline" class="login" hidden>
+  <div class="card login-card">
+    <h1 class="brand">SpacioDual</h1>
+    <p>No pudimos conectar con el panel. Revisa tu internet e intenta de nuevo.</p>
+    <button class="btn" type="button" id="offline-retry">Intentar de nuevo</button>
+    <p id="offline-msg" class="muted" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
 <!-- App -->
 <div id="app" class="wrap" hidden>
   <header class="top">
@@ -250,6 +260,6 @@
   </div>
 </div>
 
-<script type="module" src="panel.js?v=16"></script>
+<script type="module" src="panel.js?v=17"></script>
 </body>
 </html>
