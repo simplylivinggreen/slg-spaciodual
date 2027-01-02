@@ -173,7 +173,8 @@ textarea{resize:vertical}
 .apps-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
 .app-item{background:var(--cream);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .app-item .who{font-size:17px;font-weight:600;margin:0}
-.app-item .ans{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.form-answers{display:flex;flex-direction:column;gap:12px}
+.app-item .ans,.form-answers .ans{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #apps-msg.err{color:#a3341f}
 
 /* social accounts */

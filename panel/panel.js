@@ -238,11 +238,11 @@ async function loadAll() {
 
 // ---------- questionnaires ----------
 let appsOpened = false;
+const APP_COLS = "id,created_at,name,email,change_wanted,since_when,tried,explore,modality,extra,whatsapp,location,areas,goal,blocker,service,prior_process,what_worked,availability,readiness,status,decided_at";
 async function loadApps() {
-  const cols = "id,created_at,name,email,change_wanted,since_when,tried,explore,modality,extra,whatsapp,location,areas,goal,blocker,service,prior_process,what_worked,availability,readiness,status,decided_at";
   const [n, o] = await Promise.all([
-    sb.from("applications").select(cols).eq("status", "new").order("created_at"),
-    sb.from("applications").select(cols).neq("status", "new").order("decided_at", { ascending: false }).limit(30),
+    sb.from("applications").select(APP_COLS).eq("status", "new").order("created_at"),
+    sb.from("applications").select(APP_COLS).neq("status", "new").order("decided_at", { ascending: false }).limit(30),
   ]);
   show("apps", true);
   if (n.error || o.error) { say("apps-msg", "No se pudieron cargar las solicitudes. Recarga la página.", true); return; }
@@ -253,11 +253,10 @@ async function loadApps() {
   $("apps-old").replaceChildren(...old.map(appItem));
   show("apps-old-wrap", old.length > 0);
 }
-function appItem(a) {
-  const li = el("li", { class: "app-item" },
-    el("div", {}, el("p", { class: "who" }, a.name), el("a", { href: "mailto:" + a.email, class: "small wrap-any" }, a.email),
-      el("span", { class: "muted small" }, ` · ${cap(fmtDay(new Date(a.created_at)))}`)));
-  const row = (k, v) => { if (v) li.append(el("div", {}, el("p", { class: "lbl" }, k), el("p", { class: "ans" }, v))); };
+// Every answer of one questionnaire, old form or new; empty ones are left out.
+function answers(a) {
+  const out = [];
+  const row = (k, v) => { if (v) out.push(el("div", {}, el("p", { class: "lbl" }, k), el("p", { class: "ans" }, v))); };
   row("WhatsApp", a.whatsapp);
   row("País y ciudad", a.location);
   row("Qué le trae a Spacio Dual", a.change_wanted);
@@ -274,6 +273,13 @@ function appItem(a) {
   row("Días y horarios cómodos", a.availability);
   row("Qué tan preparado/a se siente", a.readiness && `${a.readiness} de 10`);
   row("Algo más", a.extra);
+  return out;
+}
+function appItem(a) {
+  const li = el("li", { class: "app-item" },
+    el("div", {}, el("p", { class: "who" }, a.name), el("a", { href: "mailto:" + a.email, class: "small wrap-any" }, a.email),
+      el("span", { class: "muted small" }, ` · ${cap(fmtDay(new Date(a.created_at)))}`)));
+  li.append(...answers(a));
   if (a.status !== "new") li.append(el("span", { class: "chip", style: "align-self:flex-start" }, a.status === "approved" ? "Aprobada · enlace enviado" : "No por ahora"));
   if (a.status !== "approved") {
     const btns = el("div", { class: "row" }, el("button", { class: "btn", type: "button", onclick: () => decide(a, "approve", btns) }, "Aprobar y enviar enlace"));
@@ -292,6 +298,31 @@ async function decide(a, decision, btns) {
   else if (code === 502) say("apps-msg", "El correo no salió, así que la solicitud no quedó aprobada. Intenta otra vez en un minuto.", true);
   else say("apps-msg", "Algo falló. Intenta otra vez.", true);
   await loadApps();
+}
+
+// The same answers on the person's page, matched by email (the database ignores dots and +tags the same way).
+function emailKey(email) {
+  const [user, host] = String(email || "").trim().toLowerCase().split("@");
+  if (!user || !host) return null;
+  const name = user.split("+")[0];
+  return host === "gmail.com" || host === "googlemail.com" ? name.replaceAll(".", "") + "@gmail.com" : name + "@" + host;
+}
+let shownForm = null; // what is on screen, so the minute refresh doesn't close what is open
+async function loadForm() {
+  const box = $("f-form"), key = emailKey(selected?.caller?.email);
+  const line = (t) => box.replaceChildren(el("p", { class: "muted small" }, t));
+  if (shownForm?.key !== key) { shownForm = null; box.replaceChildren(); }
+  if (!key) { line("Esta ficha no tiene correo, así que no se puede buscar su cuestionario."); return; }
+  const { data, error } = await sb.from("applications").select(APP_COLS).eq("email_key", key).order("created_at", { ascending: false }).limit(5);
+  if (emailKey(selected?.caller?.email) !== key) return; // switched person while loading
+  if (error) { if (!shownForm) line("No se pudo cargar el cuestionario."); return; }
+  const ids = data.map((a) => a.id).join();
+  if (shownForm?.ids === ids) return;
+  shownForm = { key, ids };
+  if (!data.length) { line("No hay un cuestionario con este correo. Puede que lo enviara con otro."); return; }
+  box.replaceChildren(...data.map((a, i) => el("details", { class: "tr", ...(i ? {} : { open: "" }) },
+    el("summary", {}, "Enviado el " + new Date(a.created_at).toLocaleDateString("es", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" })),
+    el("div", { class: "tr-body form-answers" }, ...answers(a)))));
 }
 
 // ---------- render ----------
@@ -350,7 +381,7 @@ async function renderCaller() {
   $("f-consent").textContent = selected.caller
     ? `${c.consent_data ? "✓" : "✗"} Datos para preparar la llamada · ${c.consent_transcript ? "✓ Acepta transcripción" : "✗ Sin transcripción"}`
     : "Cita añadida a mano en el panel (sin formulario).";
-  await Promise.all([loadNotes(), loadCalls()]);
+  await Promise.all([loadNotes(), loadCalls(), loadForm()]);
 }
 
 // ---------- who is on screen, and the way back to the next call ----------
